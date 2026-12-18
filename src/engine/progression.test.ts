@@ -201,3 +201,12 @@ test('engine has no UI or storage imports', () => {
     for (const bad of ["from 'react'", "from 'dexie'", "from 'zod'", '../data', '../ui']) expect(src, `${f}`).not.toContain(bad);
   }
 });
+
+test('a success that does not trigger an increase never carries an unloadable weight forward', () => {
+  const s = settings((x) => {
+    const bar = x.equipment.barbell as BarbellEquipment;
+    return { ...x, equipment: { ...x.equipment, barbell: { ...bar, plates: [...bar.plates, { kg: 0.5, pairs: 1 }] } } };
+  });
+  const r = deriveState(s, [sess('s1', '2026-01-05', [main('bench', 62, [5, 5, 5])])], []);
+  expect(r.state.bench).toEqual({ workingKg: 61, streak: 1 });
+});

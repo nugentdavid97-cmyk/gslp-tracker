@@ -65,7 +65,7 @@ export function deriveState(s: Settings, sessions: Session[], overrides: Overrid
           next = { workingKg: ceilToLoadable(eq, log.weightKg + cfg.incrementKg), streak: 0 };
           change = next.workingKg > log.weightKg ? 'increase' : 'hold';
         } else {
-          next = { workingKg: log.weightKg, streak };
+          next = { workingKg: floorToLoadable(eq, log.weightKg), streak };
         }
       } else {
         next = state[id];

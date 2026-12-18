@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  EXERCISES, loadableWeights, smallestStepKg, type ExerciseLog, type Settings,
+  EXERCISES, loadableWeights, type ExerciseLog, type Settings,
 } from '../../engine';
 import { fmtKg } from '../format';
 import PlateInfo from './PlateInfo';
@@ -11,7 +11,8 @@ interface Props {
   entry: ExerciseLog;
   settings: Settings;
   last: ExerciseLog | null;
-  onChange: (entry: ExerciseLog) => void;
+  /** Receives an update function so the change applies to the latest stored copy. */
+  onChange: (update: (entry: ExerciseLog) => ExerciseLog) => void;
   /** Called when a set goes from not logged to logged (starts the rest timer). */
   onSetLogged?: () => void;
 }
@@ -25,7 +26,7 @@ export default function ExerciseCard({ entry, settings, last, onChange, onSetLog
 
   const setReps = (index: number, reps: number | null) => {
     const wasNull = entry.sets[index].reps === null;
-    onChange({ ...entry, sets: entry.sets.map((s, i) => (i === index ? { ...s, reps } : s)) });
+    onChange((e) => ({ ...e, sets: e.sets.map((s, i) => (i === index ? { ...s, reps } : s)) }));
     if (wasNull && reps !== null) onSetLogged?.();
   };
 
@@ -82,12 +83,12 @@ export default function ExerciseCard({ entry, settings, last, onChange, onSetLog
 
       {weightSheet !== null && (
         <Sheet title={`${def.name} weight`} onClose={() => setWeightSheet(null)}>
-          <Stepper label="weight" value={weightSheet} step={smallestStepKg(eq) || 1} min={weights[0]} max={weights[weights.length - 1]}
+          <Stepper label="weight" value={weightSheet} step={1} values={weights}
             onChange={setWeightSheet} format={(v) => `${fmtKg(v)} kg`} />
           {eq.kind === 'barbell' && <PlateInfo eq={eq} kg={weightSheet} />}
           <div className="grid2">
             <button type="button" className="btn" onClick={() => setWeightSheet(null)}>Cancel</button>
-            <button type="button" className="btn primary" onClick={() => { onChange({ ...entry, weightKg: weightSheet }); setWeightSheet(null); }}>Save</button>
+            <button type="button" className="btn primary" onClick={() => { const kg = weightSheet; onChange((e) => ({ ...e, weightKg: kg })); setWeightSheet(null); }}>Save</button>
           </div>
         </Sheet>
       )}

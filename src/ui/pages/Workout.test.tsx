@@ -84,3 +84,18 @@ test('shows plates for barbell lifts', async () => {
   renderPage();
   expect(within(await card('Bench press')).getByText('20')).toBeInTheDocument(); // 60kg = 20 each side
 });
+
+test('the weight stepper only offers loadable weights', async () => {
+  const meta = await db.meta.get('meta');
+  const s = meta!.settings;
+  const bar = s.equipment.barbell as import('../../engine').BarbellEquipment;
+  const { saveSettings } = await import('../../data/repo');
+  await saveSettings(db, { ...s, equipment: { ...s.equipment, barbell: { ...bar, plates: [...bar.plates, { kg: 0.5, pairs: 1 }] } } });
+  renderPage();
+  await userEvent.click(within(await card('Bench press')).getByRole('button', { name: 'Edit Bench press weight' }));
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Increase weight' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Increase weight' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await expect.poll(async () => (await session())?.entries[0].weightKg).toBe(62.5);
+});

@@ -68,3 +68,13 @@ test('shows lifts due to go up', async () => {
   renderPage();
   expect(await screen.findByText('Squat → 102.5')).toBeInTheDocument();
 });
+
+test('double-tapping start creates one workout', async () => {
+  await seedSettings();
+  renderPage();
+  const btn = await screen.findByRole('button', { name: 'Start workout' });
+  btn.click(); btn.click();
+  expect(await screen.findByText('Workout page')).toBeInTheDocument();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(await db.sessions.count()).toBe(1);
+});

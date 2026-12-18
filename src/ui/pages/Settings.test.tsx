@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { db } from '../../data/db';
 import { resetDb, seedSettings } from '../testUtils';
 import Settings from './Settings';
@@ -45,5 +45,39 @@ test('picks up settings changed elsewhere (e.g. an import) when there are no uns
   const { saveSettings } = await import('../../data/repo');
   await saveSettings(db, { ...s, exercises: { ...s.exercises, bench: { ...s.exercises.bench, startKg: 80 } } });
   await expect.poll(() => (screen.getByLabelText('Bench press start (kg)') as HTMLInputElement).value).toBe('80');
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+});
+
+test('restore is offered on a fresh install', async () => {
+  renderPage();
+  expect(await screen.findByRole('button', { name: 'Import' })).toBeInTheDocument();
+});
+
+test('changing the lightest stack weight keeps the heaviest', async () => {
+  await seedSettings();
+  renderPage();
+  const lightest = (await screen.findAllByLabelText('Lightest'))[0]; // lat pulldown stack
+  await userEvent.clear(lightest);
+  await userEvent.type(lightest, '10');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await expect.poll(async () => {
+    const eq = (await db.meta.get('meta'))?.settings.equipment.pulldownStack;
+    return eq && eq.kind === 'fixed' ? [eq.weightsKg[0], eq.weightsKg.at(-1)] : null;
+  }).toEqual([10, 120]);
+});
+
+test('importing a backup drops unsaved edits so Save cannot overwrite it', async () => {
+  const { buildExport } = await import('../../data/backup');
+  const s = await seedSettings({ bench: 70 });
+  const backup = (await buildExport(db)).text;
+  const { saveSettings } = await import('../../data/repo');
+  await saveSettings(db, { ...s, exercises: { ...s.exercises, bench: { ...s.exercises.bench, startKg: 60 } } });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  renderPage();
+  const bench = await screen.findByLabelText('Bench press start (kg)');
+  await userEvent.clear(bench);
+  await userEvent.type(bench, '99'); // unsaved edit
+  await userEvent.upload(screen.getByLabelText('Backup file'), new File([backup], 'b.json', { type: 'application/json' }));
+  await expect.poll(() => (screen.getByLabelText('Bench press start (kg)') as HTMLInputElement).value).toBe('70');
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
 });

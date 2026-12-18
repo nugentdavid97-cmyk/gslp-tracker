@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../../data/db';
-import { putSession } from '../../data/repo';
+import { startSession } from '../../data/repo';
 import { EXERCISE_IDS, EXERCISES, prescribe, slotInfo, TEMPLATES, upcomingIncreases } from '../../engine';
 import { fmtDate, fmtKg, newId } from '../format';
 import { useAppData } from '../useAppData';
@@ -11,6 +12,7 @@ const BACKUP_EVERY = 10;
 export default function Dashboard() {
   const { ready, settings, derived, sessions, meta, nextSlot, inProgress } = useAppData();
   const navigate = useNavigate();
+  const [starting, setStarting] = useState(false);
 
   if (!ready) return <main className="page" />;
   if (!settings || !derived) {
@@ -35,9 +37,9 @@ export default function Dashboard() {
   const upcoming = upcomingIncreases(settings, derived.state);
 
   const start = async () => {
-    if (!inProgress) {
-      await putSession(db, prescribe(settings, derived.state, nextSlot, new Date().toISOString(), newId()));
-    }
+    if (starting) return;
+    setStarting(true);
+    await startSession(db, () => prescribe(settings, derived.state, nextSlot, new Date().toISOString(), newId()));
     navigate('/workout');
   };
 
@@ -65,7 +67,7 @@ export default function Dashboard() {
             </li>
           ))}
         </ul>
-        <button type="button" className="btn primary big" onClick={start}>{inProgress ? 'Resume workout' : 'Start workout'}</button>
+        <button type="button" className="btn primary big" onClick={start} disabled={starting}>{inProgress ? 'Resume workout' : 'Start workout'}</button>
       </section>
 
       <div className="grid2">

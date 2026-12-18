@@ -49,7 +49,7 @@ export default function SessionEdit() {
           entry={entry}
           settings={settings}
           last={lastPerformance(sessions.filter((s) => s.startedAt < draft.startedAt), entry.exerciseId)}
-          onChange={(e) => setDraft({ ...draft, entries: draft.entries.map((x, j) => (j === i ? e : x)) })}
+          onChange={(fn) => setDraft((d) => (d ? { ...d, entries: d.entries.map((x, j) => (j === i ? fn(x) : x)) } : d))}
         />
       ))}
       <button type="button" className="btn primary big" disabled={!dirty} onClick={save}>Save changes</button>

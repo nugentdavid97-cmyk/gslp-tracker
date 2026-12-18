@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { db } from '../../data/db';
-import { BackupError, exportData, importData } from '../../data/backup';
-import { addOverride, saveSettings } from '../../data/repo';
+import { BackupError, buildExport, importData, markExported } from '../../data/backup';
+import { addOverride, saveSettings, SettingsError } from '../../data/repo';
 import {
-  applyPreset, currentPreset, defaultSettings, EXERCISE_IDS, EXERCISES, loadableWeights, microIncrementKg, smallestStepKg,
+  applyPreset, currentPreset, defaultSettings, EXERCISE_IDS, EXERCISES, loadableWeights, microIncrementKg, rangeKg, smallestStepKg,
   type BarbellEquipment, type EquipmentId, type ExerciseId, type Settings as S,
 } from '../../engine';
 import NumField from '../components/NumField';
@@ -27,6 +27,8 @@ export default function Settings() {
   const firstRun = ready && !settings;
   const [draft, setDraft] = useState<S | null>(null);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [gen, setGen] = useState(0); // remounts local editors after an import
   const base = useRef<string | null>(null);
 
   // Load settings, and follow changes made elsewhere (e.g. an import) unless there are unsaved edits.
@@ -42,8 +44,17 @@ export default function Settings() {
   if (!draft) return <main className="page"><h1>Settings</h1></main>;
 
   const dirty = firstRun || JSON.stringify(draft) !== JSON.stringify(settings);
-  const update = (next: S) => { setDraft(next); setSaved(false); };
-  const save = async () => { await saveSettings(db, draft); setSaved(true); };
+  const update = (next: S) => { setDraft(next); setSaved(false); setSaveError(null); };
+  const save = async () => {
+    try {
+      await saveSettings(db, draft);
+      setSaved(true);
+    } catch (e) {
+      setSaveError(e instanceof SettingsError ? e.message : 'Could not save settings.');
+    }
+  };
+  // After an import, drop any unsaved edits so Save can't overwrite the restored settings.
+  const onImported = () => { base.current = null; setDraft(null); setGen((g) => g + 1); setSaved(false); setSaveError(null); };
   const preset = currentPreset(draft);
   const micro = microIncrementKg(draft.equipment.barbell);
   const bar = draft.equipment.barbell as BarbellEquipment;
@@ -106,7 +117,7 @@ export default function Settings() {
           <h2>Plates (pairs)</h2>
           {bar.plates.map((p, i) => (
             <div key={i} className="row">
-              <NumField label="Plate (kg)" value={p.kg} onChange={(v) => update({ ...draft, equipment: { ...draft.equipment,
+              <NumField label="Plate (kg)" min={0.1} value={p.kg} onChange={(v) => update({ ...draft, equipment: { ...draft.equipment,
                 barbell: { ...bar, plates: bar.plates.map((q, j) => (j === i ? { ...q, kg: v } : q)) } } })} />
               <NumField label="Pairs" step={1} value={p.pairs} onChange={(v) => update({ ...draft, equipment: { ...draft.equipment,
                 barbell: { ...bar, plates: bar.plates.map((q, j) => (j === i ? { ...q, pairs: Math.round(v) } : q)) } } })} />
@@ -116,27 +127,10 @@ export default function Settings() {
           ))}
           <button type="button" className="btn" onClick={() => update({ ...draft, equipment: { ...draft.equipment,
             barbell: { ...bar, plates: [...bar.plates, { kg: 0.5, pairs: 1 }].sort((a, b) => b.kg - a.kg) } } })}>Add plate size</button>
-          {FIXED.map(({ id, name }) => {
-            const eq = draft.equipment[id];
-            const w = loadableWeights(eq);
-            const min = w[0], max = w[w.length - 1], step = smallestStepKg(eq) || 1;
-            const set = (lo: number, hi: number, st: number) => {
-              if (!(st > 0) || hi < lo) return;
-              const weightsKg: number[] = [];
-              for (let g = Math.round(lo * 1000); g <= Math.round(hi * 1000); g += Math.round(st * 1000)) weightsKg.push(g / 1000);
-              update({ ...draft, equipment: { ...draft.equipment, [id]: { kind: 'fixed', weightsKg } } });
-            };
-            return (
-              <div key={id} className="card" style={{ background: 'var(--surface-2)' }}>
-                <h3>{name}</h3>
-                <div className="row">
-                  <NumField label="Lightest" value={min} onChange={(v) => set(v, max, step)} />
-                  <NumField label="Heaviest" value={max} onChange={(v) => set(min, v, step)} />
-                  <NumField label="Step" value={step} onChange={(v) => set(min, max, v)} />
-                </div>
-              </div>
-            );
-          })}
+          {FIXED.map(({ id, name }) => (
+            <FixedEditor key={`${id}-${gen}`} name={name} eq={draft.equipment[id]}
+              onChange={(weightsKg) => update({ ...draft, equipment: { ...draft.equipment, [id]: { kind: 'fixed', weightsKg } } })} />
+          ))}
         </div>
       </details>
 
@@ -167,10 +161,11 @@ export default function Settings() {
           <button type="button" className="btn primary big" onClick={save}>Save</button>
         </div>
       )}
+      {saveError && <p className="error">{saveError}</p>}
       {saved && !dirty && <p className="muted small">Saved.</p>}
 
       {settings && <OverrideCard />}
-      {settings && <BackupCard />}
+      <BackupCard canExport={Boolean(settings)} onImported={onImported} />
     </main>
   );
 }
@@ -203,15 +198,15 @@ function OverrideCard() {
   );
 }
 
-function BackupCard() {
+function BackupCard({ canExport, onImported }: { canExport: boolean; onImported: () => void }) {
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const doExport = async () => {
     try {
-      const text = await exportData(db);
+      const built = await buildExport(db);
       const name = `gslp-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      const file = new File([text], name, { type: 'application/json' });
+      const file = new File([built.text], name, { type: 'application/json' });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: 'GSLP backup' });
       } else {
@@ -220,6 +215,7 @@ function BackupCard() {
         a.href = url; a.download = name; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
+      await markExported(db, built);
       setMsg({ text: 'Backup exported. Save it somewhere safe, like iCloud Drive.' });
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
@@ -233,6 +229,7 @@ function BackupCard() {
       const text = await f.text();
       if (!confirm('Replace ALL data on this phone with this backup?')) return;
       await importData(db, text);
+      onImported();
       setMsg({ text: 'Backup restored.' });
     } catch (e) {
       setMsg({ text: e instanceof BackupError ? e.message : 'Could not read that file.', error: true });
@@ -243,14 +240,39 @@ function BackupCard() {
 
   return (
     <section className="card">
-      <h3>Backup</h3>
-      <p className="muted small">Your data only lives on this phone. Deleting the app deletes it. Export regularly.</p>
+      <h3>{canExport ? 'Backup' : 'Restore from a backup'}</h3>
+      <p className="muted small">
+        {canExport
+          ? 'Your data only lives on this phone. Deleting the app deletes it. Export regularly.'
+          : 'New phone or reinstalled? Import your backup file instead of setting up from scratch.'}
+      </p>
       <div className="grid2">
-        <button type="button" className="btn primary" onClick={doExport}>Export</button>
+        {canExport && <button type="button" className="btn primary" onClick={doExport}>Export</button>}
         <button type="button" className="btn" onClick={() => fileRef.current?.click()}>Import</button>
       </div>
       <input ref={fileRef} type="file" accept="application/json,.json" hidden aria-label="Backup file" onChange={(e) => doImport(e.target.files?.[0])} />
       {msg && <p className={msg.error ? 'error' : 'muted small'}>{msg.text}</p>}
     </section>
+  );
+}
+
+/** Lightest / heaviest / step editor that keeps its own values while you type. */
+function FixedEditor({ name, eq, onChange }: { name: string; eq: S['equipment'][EquipmentId]; onChange: (weightsKg: number[]) => void }) {
+  const w = loadableWeights(eq);
+  const [vals, setVals] = useState({ lo: w[0], hi: w[w.length - 1], step: smallestStepKg(eq) || 1 });
+  const set = (patch: Partial<typeof vals>) => {
+    const next = { ...vals, ...patch };
+    setVals(next);
+    if (next.step > 0 && next.hi >= next.lo) onChange(rangeKg(next.lo, next.hi, next.step));
+  };
+  return (
+    <div className="card" style={{ background: 'var(--surface-2)' }}>
+      <h3>{name}</h3>
+      <div className="row">
+        <NumField label="Lightest" value={vals.lo} onChange={(lo) => set({ lo })} />
+        <NumField label="Heaviest" value={vals.hi} onChange={(hi) => set({ hi })} />
+        <NumField label="Step" min={0.25} value={vals.step} onChange={(step) => set({ step })} />
+      </div>
+    </div>
   );
 }

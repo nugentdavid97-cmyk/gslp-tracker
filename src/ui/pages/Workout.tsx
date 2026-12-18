@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../../data/db';
-import { deleteSession, putSession } from '../../data/repo';
+import { deleteSession, finishSession, updateEntry } from '../../data/repo';
 import { lastPerformance, slotInfo, type ExerciseLog } from '../../engine';
 import { primeAudio } from '../beep';
 import ExerciseCard from '../components/ExerciseCard';
@@ -31,13 +31,12 @@ export default function Workout() {
   }
 
   const info = slotInfo(session.slot);
-  const update = (i: number, entry: ExerciseLog) =>
-    putSession(db, { ...session, entries: session.entries.map((e, j) => (j === i ? entry : e)) });
+  const update = (i: number, fn: (e: ExerciseLog) => ExerciseLog) => updateEntry(db, session.id, i, fn);
 
   const finish = async () => {
     const missing = session.entries.some((e) => e.sets.some((s) => s.reps === null));
     if (missing && !confirm("Some sets aren't logged. Finish anyway? Unlogged lifts keep their weight.")) return;
-    await putSession(db, { ...session, status: 'finished', finishedAt: new Date().toISOString() });
+    await finishSession(db, session.id, new Date().toISOString());
     setTimer(null);
     navigate('/');
   };

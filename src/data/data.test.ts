@@ -2,7 +2,8 @@ import { beforeEach, expect, test } from 'vitest';
 import { defaultSettings, type Override, type Session } from '../engine';
 import { createDb, type GslpDb } from './db';
 import { addOverride, deleteSession, getInProgress, getMeta, putSession, saveSettings } from './repo';
-import { BackupError, exportData, importData } from './backup';
+import { BackupError, buildExport, importData } from './backup';
+const exportData = async (d: GslpDb) => (await buildExport(d)).text;
 
 let db: GslpDb;
 beforeEach(() => { db = createDb(crypto.randomUUID()); });
@@ -72,13 +73,41 @@ async function exportDataWithSettings(): Promise<string> {
   return exportData(d);
 }
 
-test('export stamps lastExportAt and finished count', async () => {
+
+test('building an export does not mark a backup as taken', async () => {
+  const { buildExport, markExported } = await import('./backup');
   await saveSettings(db, defaultSettings());
   await putSession(db, s1);
-  await putSession(db, s2);
-  const text = await exportData(db);
-  const meta = await getMeta(db);
-  expect(meta?.lastExportAt).not.toBeNull();
-  expect(meta?.finishedAtLastExport).toBe(1);
-  expect(JSON.parse(text)).toMatchObject({ app: 'gslp-tracker', schemaVersion: 1 });
+  const built = await buildExport(db);
+  expect(JSON.parse(built.text)).toMatchObject({ app: 'gslp-tracker' });
+  expect((await getMeta(db))?.lastExportAt).toBeNull();
+  await markExported(db, built);
+  expect(await getMeta(db)).toMatchObject({ lastExportAt: built.exportedAt, finishedAtLastExport: 1 });
+});
+
+test('settings that would not restore are refused on save', async () => {
+  const s = defaultSettings();
+  const bad = { ...s, equipment: { ...s.equipment, barbell: { kind: 'barbell' as const, barKg: 20, plates: [{ kg: 0, pairs: 1 }] } } };
+  await expect(saveSettings(db, bad)).rejects.toThrow(/plate/i);
+  expect(await getMeta(db)).toBeUndefined();
+});
+
+test('starting a session twice at once creates only one', async () => {
+  const { startSession } = await import('./repo');
+  const results = await Promise.all([startSession(db, () => s2), startSession(db, () => ({ ...s2, id: 'dupe' }))]);
+  expect(await db.sessions.where('status').equals('in_progress').count()).toBe(1);
+  expect(results[0].id).toBe(results[1].id);
+});
+
+test('concurrent entry updates are both kept', async () => {
+  const { updateEntry } = await import('./repo');
+  const two: Session = { ...s2, entries: [s2.entries[0], { exerciseId: 'row', weightKg: 50, sets: [{ targetReps: 5, reps: null, amrap: false }] }] };
+  await putSession(db, two);
+  await Promise.all([
+    updateEntry(db, 's2', 0, (e) => ({ ...e, weightKg: 55 })),
+    updateEntry(db, 's2', 1, (e) => ({ ...e, sets: [{ ...e.sets[0], reps: 5 }] })),
+  ]);
+  const got = await db.sessions.get('s2');
+  expect(got?.entries[0].weightKg).toBe(55);
+  expect(got?.entries[1].sets[0].reps).toBe(5);
 });
