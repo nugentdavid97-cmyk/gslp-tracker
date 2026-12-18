@@ -80,7 +80,7 @@ test('own plan in stone: the whole run saves everything and lands on Home', asyn
   const plan = await getPlan(db);
   expect(plan.mode).toBe('custom');
   expect(plan.workouts).toEqual([{ id: expect.any(String), name: 'Push', items: [{ exerciseId: 'dip', sets: 3, reps: 8, restSec: 90 }] }]);
-  expect(await db.weights.toArray()).toEqual([{ date: localDate(), kg: 63.5 }]);
+  expect(await db.weights.toArray()).toEqual([{ date: localDate(), kg: 63.5 }]); // 10 st 0 lb
   expect(localStorage.getItem('lifts-theme')).toBe('teal');
 });
 

@@ -58,7 +58,7 @@ Each is validated by zod. Backups carry them inside `profile`, and older backups
 
 - `KG_PER_LB = 0.45359237` and 14 lb in a stone.
 - `kgToStLb(kg)` returns `{ st, lb }`, with lb to 1 decimal place. If the lb rounds to 14.0, it carries into the stone.
-- `stLbToKg(st, lb)` returns kg to 0.1.
+- `stLbToKg(st, lb)` returns kg to 0.01, so the stone and pounds typed (to 0.1 lb) show again exactly.
 - `fmtBodyweight(kg, unit)` gives `"140.2 kg"` or `"22 st 1.1 lb"`.
 - Storage and all maths stay in kg (the `weights` store, targets). Only input and display change.
 - Where stone appears:

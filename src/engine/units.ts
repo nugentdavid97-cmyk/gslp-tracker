@@ -8,9 +8,9 @@ export function kgToStLb(kg: number): { st: number; lb: number } {
   return { st, lb: (tenthsLb - st * 140) / 10 };
 }
 
-/** kg to 0.1. */
+/** kg to 0.01: fine enough that the stone and pounds you typed (to 0.1 lb) show again exactly. */
 export function stLbToKg(st: number, lb: number): number {
-  return Math.round((st * 14 + lb) * KG_PER_LB * 10) / 10;
+  return Math.round((st * 14 + lb) * KG_PER_LB * 100) / 100;
 }
 
 const fmt1 = (n: number) => String(Math.round(n * 10) / 10);

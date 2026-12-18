@@ -41,7 +41,7 @@ export default function PlanBuilder({ value, onChange }: { value: Draft; onChang
       {value.workouts.map((w, i) => {
         const label = w.name.trim() || `Workout ${i + 1}`;
         return (
-          <section key={w.id} className="card" aria-label={label} style={{ background: 'var(--surface-2)' }}>
+          <section key={w.id} className="card plan-card" aria-label={label}>
             <TextField label={`Workout ${i + 1} name`} value={w.name} placeholder="e.g. Push" onChange={(name) => setWorkout(i, { ...w, name })} />
             {w.items.map((it, k) => (
               <div key={`${it.exerciseId}-${k}`} className="plan-item">

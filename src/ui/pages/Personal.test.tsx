@@ -40,7 +40,7 @@ test('logging weight in stone stores kg and shows stone', async () => {
   await userEvent.type(within(sheet).getByLabelText('Pounds'), '0.6');
   await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('22 st 0.6 lb today')).toBeInTheDocument();
-  expect(await db.weights.toArray()).toEqual([{ date: today, kg: 140 }]);
+  expect(await db.weights.toArray()).toEqual([{ date: today, kg: 139.98 }]);
 });
 
 test('Progress shows bodyweight in stone when chosen', async () => {

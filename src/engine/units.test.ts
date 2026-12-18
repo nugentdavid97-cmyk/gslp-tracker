@@ -12,12 +12,13 @@ test('pounds that round up to 14 carry into a stone', () => {
 });
 const stLbToKgRaw = (st: number, lb: number) => (st * 14 + lb) * 0.45359237;
 
-test('stone to kg, and round trips are exact to 0.1 kg from 40 to 200 kg', () => {
-  expect(stLbToKg(22, 0.6)).toBe(140);
+test('stone to kg, and kg shown in stone comes back within 0.05 kg from 40 to 200 kg', () => {
+  expect(stLbToKg(22, 0.6)).toBe(139.98);
+  expect(stLbToKg(11, 4)).toBe(71.67);
   for (let t = 400; t <= 2000; t++) {
     const kg = t / 10;
     const { st, lb } = kgToStLb(kg);
-    expect(stLbToKg(st, lb)).toBe(kg);
+    expect(Math.abs(stLbToKg(st, lb) - kg)).toBeLessThanOrEqual(0.05);
   }
 });
 
@@ -33,4 +34,13 @@ test('app title uses the name', () => {
   expect(appTitle('  Chris ')).toBe("Chris's Lifts");
   expect(appTitle('')).toBe('Lifts');
   expect(appTitle(undefined)).toBe('Lifts');
+});
+
+test('what you type in stone and pounds is what you see again', () => {
+  for (let st = 6; st <= 30; st++) {
+    for (let tenths = 0; tenths < 140; tenths++) {
+      const lb = tenths / 10;
+      expect(kgToStLb(stLbToKg(st, lb))).toEqual({ st, lb });
+    }
+  }
 });
