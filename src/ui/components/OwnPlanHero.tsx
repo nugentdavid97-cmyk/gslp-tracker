@@ -10,6 +10,7 @@ export default function OwnPlanHero({ plan, sessions, inProgress }: { plan: Plan
   const navigate = useNavigate();
   const [chosen, setChosen] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [error, setError] = useState(false);
 
   if (inProgress) {
     return (
@@ -33,8 +34,14 @@ export default function OwnPlanHero({ plan, sessions, inProgress }: { plan: Plan
   const start = async () => {
     if (starting) return;
     setStarting(true);
-    await startSession(db, () => buildCustomSession(w, sessions, new Date().toISOString(), newId()));
-    navigate('/workout');
+    setError(false);
+    try {
+      await startSession(db, () => buildCustomSession(w, sessions, new Date().toISOString(), newId()));
+      navigate('/workout');
+    } catch {
+      setError(true);
+      setStarting(false);
+    }
   };
 
   return (
@@ -64,6 +71,7 @@ export default function OwnPlanHero({ plan, sessions, inProgress }: { plan: Plan
         </label>
       )}
       <button type="button" className="btn primary big" onClick={start} disabled={starting}>Start workout</button>
+      {error && <p className="error" role="alert">Couldn&apos;t start the workout on this phone. Try again.</p>}
     </section>
   );
 }

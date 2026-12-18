@@ -45,6 +45,9 @@ export function buildCustomSession(workout: CustomWorkout, sessions: Session[], 
 }
 
 /** Rest time for an exercise in an own-plan session (90 s if the workout or exercise has since been removed). */
-export function restFor(plan: PlanConfig, workoutId: string, exerciseId: LiftId): number {
-  return plan.workouts.find((w) => w.id === workoutId)?.items.find((i) => i.exerciseId === exerciseId)?.restSec ?? 90;
+export function restFor(plan: PlanConfig, workoutId: string, exerciseId: LiftId, index?: number): number {
+  const items = plan.workouts.find((w) => w.id === workoutId)?.items ?? [];
+  // The same exercise can appear twice in a workout: prefer the item at this position.
+  const at = index !== undefined ? items[index] : undefined;
+  return (at?.exerciseId === exerciseId ? at : items.find((i) => i.exerciseId === exerciseId))?.restSec ?? 90;
 }

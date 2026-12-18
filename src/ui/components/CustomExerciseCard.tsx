@@ -42,12 +42,17 @@ export default function CustomExerciseCard({ entry, plan, settings, last, onChan
       ...(applyToLogged ? { sets: e.sets.map((x) => (x.reps !== null ? { ...x, weightKg: kg } : x)) } : {}),
     }));
   };
+  const stepFrom = (cur: number, dir: 1 | -1) =>
+    (eq === 'barbell' && bar.kind === 'barbell' && dir === 1 && cur < bar.barKg ? bar.barKg : liftStep(eq, settings, cur, dir));
   const step = (dir: 1 | -1) => {
-    const cur = entry.weightKg;
-    if (eq === 'barbell' && bar.kind === 'barbell' && dir === 1 && cur < bar.barKg) return setWeight(bar.barKg);
-    const next = liftStep(eq, settings, cur, dir);
-    setText(shown(next));
-    setWeight(next);
+    setHint(false);
+    // Show the result at once (so a quick tap on a set sees it), but work it out from the latest stored
+    // weight so fast repeated taps each count.
+    setText(shown(stepFrom(parseNum(text) ?? entry.weightKg, dir)));
+    onChange((e) => {
+      const kg = stepFrom(e.weightKg, dir);
+      return { ...e, weightKg: kg, ...(applyToLogged ? { sets: e.sets.map((x) => (x.reps !== null ? { ...x, weightKg: kg } : x)) } : {}) };
+    });
   };
   const tapSet = (index: number) => {
     const s = entry.sets[index];

@@ -73,7 +73,7 @@ export default function Workout() {
           settings={settings}
           last={lastLift(sessions.filter((x) => x.id !== session.id), entry.exerciseId)}
           onChange={(e) => update(i, e)}
-          onSetLogged={() => { primeAudio(); setTimer(startTimer(Date.now(), restFor(plan, session.workoutId, entry.exerciseId))); }}
+          onSetLogged={() => { primeAudio(); setTimer(startTimer(Date.now(), restFor(plan, session.workoutId, entry.exerciseId, i))); }}
         />
       ))}
       {isGslp(session) && session.entries.map((entry, i) => (

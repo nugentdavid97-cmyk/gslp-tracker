@@ -12,6 +12,8 @@ export const THEMES: Theme[] = [
   { id: 'purple', name: 'Purple', accent: '#b06ef8' },
 ];
 const KEY = 'lifts-theme';
+/** Button text on the accent: dark on every colour (white fails 4.5:1 on all of them). */
+export const ACCENT_INK = '#0e0f12';
 
 const isTheme = (v: unknown): v is ThemeId => (THEME_IDS as readonly unknown[]).includes(v);
 
@@ -27,6 +29,7 @@ export function storedThemeId(): ThemeId {
 export function applyTheme(id: ThemeId | undefined): void {
   const t = THEMES.find((x) => x.id === id) ?? THEMES[0];
   document.documentElement.style.setProperty('--accent', t.accent);
+  document.documentElement.style.setProperty('--accent-ink', ACCENT_INK);
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', t.accent);
   try {
     localStorage.setItem(KEY, t.id);

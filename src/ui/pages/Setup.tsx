@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../../data/db';
 import { completeSetup } from '../../data/repo';
@@ -38,6 +38,13 @@ export default function Setup() {
   const [theme, setTheme] = useState<ThemeId>(storedThemeId);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Move focus to each new step's heading so screen readers announce it (not on first load).
+  const main = useRef<HTMLElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) { moved.current = true; return; }
+    main.current?.querySelector<HTMLElement>('h1')?.focus();
+  }, [step]);
 
   const cm = Math.round((ft * 12 + inch) * CM_PER_IN * 10) / 10;
   const profile: Profile = {
@@ -74,13 +81,13 @@ export default function Setup() {
   };
 
   return (
-    <main className="page setup">
+    <main className="page setup" ref={main}>
       <div className="progress" aria-hidden="true"><div style={{ width: `${(step / STEPS) * 100}%` }} /></div>
       <p className="muted small">Step {step} of {STEPS}</p>
 
       {step === 1 && (
         <>
-          <h1>Lifts</h1>
+          <h1 tabIndex={-1}>Lifts</h1>
           <section className="card hero">
             <h3>Let&apos;s set up your app</h3>
             <p className="muted">It takes about a minute. Everything stays on this phone.</p>
@@ -92,7 +99,7 @@ export default function Setup() {
 
       {step === 2 && (
         <>
-          <h1>About you</h1>
+          <h1 tabIndex={-1}>About you</h1>
           <TextField label="Name" value={name} autoFocus onChange={setName} />
           <div className="segmented" role="group" aria-label="Sex">
             <button type="button" aria-pressed={sex === 'male'} onClick={() => setSex('male')}>Male</button>
@@ -112,7 +119,7 @@ export default function Setup() {
 
       {step === 3 && (
         <>
-          <h1>Your bodyweight</h1>
+          <h1 tabIndex={-1}>Your bodyweight</h1>
           <div className="segmented" role="group" aria-label="Bodyweight unit">
             <button type="button" aria-pressed={unit === 'kg'} onClick={() => setUnit('kg')}>kg</button>
             <button type="button" aria-pressed={unit === 'st'} onClick={() => setUnit('st')}>st &amp; lb</button>
@@ -124,7 +131,7 @@ export default function Setup() {
 
       {step === 4 && (
         <>
-          <h1>Your goal</h1>
+          <h1 tabIndex={-1}>Your goal</h1>
           <label className="field">
             <span>Activity level</span>
             <select value={activity ?? ''} onChange={(e) => setActivity((e.target.value || undefined) as Activity | undefined)}>
@@ -153,7 +160,7 @@ export default function Setup() {
 
       {step === 5 && (
         <>
-          <h1>Your plan</h1>
+          <h1 tabIndex={-1}>Your plan</h1>
           <button type="button" className="choice" aria-pressed={mode === 'gslp'} onClick={() => setMode('gslp')}>
             <strong>GSLP preset</strong>
             <span className="muted small">The app picks your weights and adds weight when you succeed.</span>
@@ -185,7 +192,7 @@ export default function Setup() {
 
       {step === 6 && (
         <>
-          <h1>Pick a colour</h1>
+          <h1 tabIndex={-1}>Pick a colour</h1>
           <ColourPicker value={theme} onChange={(id) => { setTheme(id); applyTheme(id); }} />
           <p className="muted small">You can change this any time in Settings.</p>
           {error && <p className="error">{error}</p>}

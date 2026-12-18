@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { db } from '../../data/db';
 import { saveProfile } from '../../data/repo';
 import { ACTIVITY, targets, type Activity, type Profile } from '../../engine';
@@ -17,6 +17,9 @@ export default function ProfileCard({ profile, trendKg, today }: { profile: Prof
   const [ft, setFt] = useState(Math.floor(totalIn / 12));
   const [inch, setInch] = useState(Math.round((totalIn - Math.floor(totalIn / 12) * 12) * 10) / 10);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  // Colours preview as you pick them; leaving without saving puts the saved colour back.
+  const savedTheme = useRef(profile.theme);
+  useEffect(() => () => applyTheme(savedTheme.current), []);
 
   const setHeight = (f: number, i: number) => {
     setFt(f); setInch(i);
@@ -33,6 +36,7 @@ export default function ProfileCard({ profile, trendKg, today }: { profile: Prof
       const name = draft.name?.trim();
       await saveProfile(db, { ...draft, name: name || undefined });
       applyTheme(draft.theme);
+      savedTheme.current = draft.theme;
       setMsg({ text: 'Saved.' });
     } catch (e) {
       setMsg({ text: (e as Error).message, error: true });
@@ -92,7 +96,7 @@ export default function ProfileCard({ profile, trendKg, today }: { profile: Prof
           )}
         </div>
         <h3>Colour</h3>
-        <ColourPicker value={draft.theme ?? 'red'} onChange={(theme) => set({ theme })} />
+        <ColourPicker value={draft.theme ?? 'red'} onChange={(theme) => { set({ theme }); applyTheme(theme); }} />
         <button type="button" className="btn primary" onClick={save}>Save profile</button>
         {msg && <p className={msg.error ? 'error' : 'muted small'}>{msg.text}</p>}
       </div>

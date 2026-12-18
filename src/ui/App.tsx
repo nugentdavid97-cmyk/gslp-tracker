@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { db } from '../data/db';
+import { appTitle } from '../engine';
 import { makeFoodTabs } from './components/FoodLookup';
 import NavBar from './NavBar';
 import Dashboard from './pages/Dashboard';
@@ -24,6 +25,8 @@ export function Shell() {
   const theme = meta?.profile?.theme;
   const setUp = Boolean(meta);
   useEffect(() => { if (setUp) applyTheme(theme); }, [setUp, theme]);
+  const name = meta?.profile?.name;
+  useEffect(() => { document.title = appTitle(name); }, [name]);
 
   if (meta === undefined) return <div className="app" />;
   if (meta === null && pathname !== '/setup') return <Navigate to="/setup" replace />;
