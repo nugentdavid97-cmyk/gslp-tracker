@@ -47,3 +47,12 @@ test('entries keep a snapshot and day totals sum per meal', () => {
   expect(t.byMeal.snacks).toEqual({ kcal: 285, protein: 30 });
   expect(t.byMeal.lunch).toEqual({ kcal: 0, protein: 0 });
 });
+
+test('rescaling an entry uses its own snapshot, not the food', async () => {
+  const { rescaleEntry } = await import('./nutrition');
+  const e = makeEntry(oats, { grams: 150 }, '2026-01-05', 'breakfast', 'e1', 'now');
+  expect(rescaleEntry(e, { grams: 300 })).toMatchObject({ amount: { grams: 300 }, kcal: 360, protein: 12.8, carbs: 60, fat: null });
+  const q = { ...e, amount: { servings: 1 }, kcal: 500, protein: 30 };
+  expect(rescaleEntry(q, { servings: 0.5 })).toMatchObject({ kcal: 250, protein: 15 });
+  expect(rescaleEntry({ ...e, amount: { grams: 0 } }, { grams: 100 })).toMatchObject({ kcal: 180 }); // unchanged: no base to scale from
+});

@@ -169,3 +169,22 @@ a.link-card { display: block; color: inherit; text-decoration: none; }
 .meter.over > div { background: var(--warn); }
 select { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); padding: 0 10px; font: inherit; }
 input[type='date'] { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); padding: 0 10px; font: inherit; }
+.sheet.full { max-height: 92vh; min-height: 70vh; overflow-y: auto; }
+.sheet-head { margin-bottom: 10px; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.stack h4 { margin: 6px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.strong { font-weight: 800; font-size: 20px; }
+.warn { color: var(--warn); }
+.date-bar h1 { font-size: 22px; }
+.small-btn { align-self: center; min-height: 34px; padding: 0 14px; }
+.meal { display: flex; flex-direction: column; gap: 6px; }
+.entry { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; text-align: left; font: inherit; }
+.entry-main, .entry-nums { display: flex; flex-direction: column; }
+.entry-nums { text-align: right; white-space: nowrap; }
+.food-name { font-weight: 600; }
+.add-btn { margin-top: 4px; color: var(--accent); background: transparent; border: 1px dashed var(--line); }
+.list { display: flex; flex-direction: column; }
+.food-row { border-top: 1px solid var(--line); gap: 6px; }
+.food-pick { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; }
+.btn.danger { color: var(--danger); }

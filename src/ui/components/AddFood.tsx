@@ -1,0 +1,138 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useState, type ReactNode } from 'react';
+import { db } from '../../data/db';
+import { addEntries, addSavedMeal, deleteSavedMeal } from '../../data/repo';
+import { makeEntry, MEALS, type Amount, type Food, type Meal, type SavedMeal } from '../../engine';
+import { fmtKg, newId } from '../format';
+import AmountStep from './AmountStep';
+import FoodForm from './FoodForm';
+import Sheet from './Sheet';
+import TextField, { parseNum } from './TextField';
+
+export type AddTab = 'recent' | 'mine' | 'meals' | 'quick' | 'search' | 'scan';
+const TABS: { id: AddTab; label: string }[] = [
+  { id: 'recent', label: 'Recent' },
+  { id: 'mine', label: 'My foods' },
+  { id: 'meals', label: 'Saved meals' },
+  { id: 'quick', label: 'Quick add' },
+];
+
+/** Extra tabs (search, scan) are plugged in by the caller so this sheet stays testable offline. */
+export interface ExtraTab { id: AddTab; label: string; render: (pick: (f: Food) => void, newFood: (barcode?: string) => void) => ReactNode }
+
+export default function AddFood({ date, meal, onClose, extraTabs = [] }: { date: string; meal: Meal; onClose: () => void; extraTabs?: ExtraTab[] }) {
+  const mealLabel = MEALS.find((m) => m.id === meal)!.label;
+  const [tab, setTab] = useState<AddTab>('recent');
+  const [picked, setPicked] = useState<Food | null>(null);
+  const [creating, setCreating] = useState<{ barcode?: string } | null>(null);
+
+  const add = async (food: Food, amount: Amount) => {
+    await addEntries(db, [makeEntry(food, amount, date, meal, newId(), new Date().toISOString())]);
+    onClose();
+  };
+
+  const tabs = [...TABS.slice(0, 3), ...extraTabs.map(({ id, label }) => ({ id, label })), TABS[3]];
+  let body: ReactNode;
+  if (picked) body = <AmountStep food={picked} mealLabel={mealLabel} onBack={() => setPicked(null)} onAdd={(a) => add(picked, a)} />;
+  else if (creating) body = <FoodForm barcode={creating.barcode} onCancel={() => setCreating(null)} onSaved={(f) => { setCreating(null); setPicked(f); }} />;
+  else if (tab === 'recent') body = <RecentFoods onPick={setPicked} />;
+  else if (tab === 'mine') body = <MyFoods onPick={setPicked} onNew={() => setCreating({})} />;
+  else if (tab === 'meals') body = <SavedMeals onPick={async (m) => { await addSavedMeal(db, m, date, meal, newId, new Date().toISOString()); onClose(); }} />;
+  else if (tab === 'quick') body = <QuickAdd mealLabel={mealLabel} onAdd={async (name, kcal, protein) => {
+    await addEntries(db, [{ id: newId(), date, meal, name, amount: { servings: 1 }, kcal, protein, carbs: null, fat: null, createdAt: new Date().toISOString() }]);
+    onClose();
+  }} />;
+  else body = extraTabs.find((t) => t.id === tab)?.render(setPicked, (barcode) => setCreating({ barcode }));
+
+  return (
+    <Sheet title={`Add to ${mealLabel}`} onClose={onClose} full>
+      {!picked && !creating && (
+        <div className="chip-scroll" role="tablist" aria-label="Add from">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" role="tab" className="chip-btn" aria-selected={tab === t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
+          ))}
+        </div>
+      )}
+      <div role="tabpanel">{body}</div>
+    </Sheet>
+  );
+}
+
+export function FoodRow({ food, onPick, after }: { food: Food; onPick: (f: Food) => void; after?: ReactNode }) {
+  return (
+    <div className="row food-row">
+      <button type="button" className="food-pick" onClick={() => onPick(food)}>
+        <span className="food-name">{food.name}</span>
+        <span className="muted small">
+          {food.brand ? `${food.brand} · ` : ''}{food.kcal} kcal · {fmtKg(food.protein)} g protein {food.basis === 'per100g' ? 'per 100 g' : `per ${food.servingLabel ?? 'serving'}`}
+        </span>
+      </button>
+      {after}
+    </div>
+  );
+}
+
+function RecentFoods({ onPick }: { onPick: (f: Food) => void }) {
+  const foods = useLiveQuery(async () => {
+    const entries = (await db.diary.toArray()).filter((e) => e.foodId).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    const ids = [...new Set(entries.map((e) => e.foodId as string))].slice(0, 20);
+    return (await db.foods.bulkGet(ids)).filter((f): f is Food => f !== undefined);
+  });
+  if (!foods) return null;
+  if (!foods.length) return <p className="muted">Foods you log will show up here.</p>;
+  return <div className="list">{foods.map((f) => <FoodRow key={f.id} food={f} onPick={onPick} />)}</div>;
+}
+
+function MyFoods({ onPick, onNew }: { onPick: (f: Food) => void; onNew: () => void }) {
+  const [q, setQ] = useState('');
+  const foods = useLiveQuery(() => db.foods.orderBy('name').toArray());
+  const shown = (foods ?? []).filter((f) => `${f.name} ${f.brand ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div className="stack">
+      <button type="button" className="btn" onClick={onNew}>New food</button>
+      {(foods?.length ?? 0) > 8 && <TextField label="Filter" type="search" value={q} onChange={setQ} />}
+      {foods && !foods.length && <p className="muted">Foods you create or scan are kept here.</p>}
+      <div className="list">{shown.map((f) => <FoodRow key={f.id} food={f} onPick={onPick} />)}</div>
+    </div>
+  );
+}
+
+function SavedMeals({ onPick }: { onPick: (m: SavedMeal) => void }) {
+  const meals = useLiveQuery(() => db.savedMeals.toArray());
+  if (!meals) return null;
+  if (!meals.length) return <p className="muted">Save a meal from its ⋯ menu on the Food page to add it here in one tap.</p>;
+  return (
+    <div className="list">
+      {meals.map((m) => (
+        <div key={m.id} className="row food-row">
+          <button type="button" className="food-pick" onClick={() => onPick(m)}>
+            <span className="food-name">{m.name}</span>
+            <span className="muted small">
+              {m.items.length} item{m.items.length === 1 ? '' : 's'} · {m.items.reduce((s, i) => s + i.kcal, 0)} kcal · {fmtKg(Math.round(m.items.reduce((s, i) => s + i.protein, 0) * 10) / 10)} g protein
+            </span>
+          </button>
+          <button type="button" className="icon-btn" aria-label={`Delete ${m.name}`} onClick={() => deleteSavedMeal(db, m.id)}>×</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function QuickAdd({ mealLabel, onAdd }: { mealLabel: string; onAdd: (name: string, kcal: number, protein: number) => void }) {
+  const [name, setName] = useState('');
+  const [kcal, setKcal] = useState('');
+  const [protein, setProtein] = useState('');
+  const k = parseNum(kcal);
+  const p = parseNum(protein) ?? 0;
+  return (
+    <div className="stack">
+      <TextField label="Name (optional)" value={name} onChange={setName} placeholder="Quick add" />
+      <div className="grid2">
+        <TextField label="Calories (kcal)" type="number" value={kcal} onChange={setKcal} />
+        <TextField label="Protein (g)" type="number" value={protein} onChange={setProtein} />
+      </div>
+      <button type="button" className="btn primary" disabled={k === null}
+        onClick={() => k !== null && onAdd(name.trim() || 'Quick add', Math.round(k), Math.round(p * 10) / 10)}>Add to {mealLabel}</button>
+    </div>
+  );
+}

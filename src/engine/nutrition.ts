@@ -133,3 +133,17 @@ export function dayTotals(entries: Pick<DiaryEntry, 'meal' | 'kcal' | 'protein'>
   }
   return { kcal, protein, byMeal };
 }
+
+/** Change an entry's amount by scaling its own snapshot (the food may have changed or gone since). */
+export function rescaleEntry(e: DiaryEntry, amount: Amount): DiaryEntry {
+  const byGrams = e.amount.grams !== undefined;
+  const old = byGrams ? e.amount.grams : e.amount.servings;
+  const next = byGrams ? amount.grams : amount.servings;
+  if (!old || next === undefined) return e;
+  const f = next / old;
+  return {
+    ...e, amount,
+    kcal: Math.round(e.kcal * f), protein: r1(e.protein * f),
+    carbs: e.carbs === null ? null : r1(e.carbs * f), fat: e.fat === null ? null : r1(e.fat * f),
+  };
+}
