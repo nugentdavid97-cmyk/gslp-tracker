@@ -11,9 +11,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/apple-touch-icon-180.png'],
       manifest: {
-        name: "David's Lifts",
-        short_name: "David's Lifts",
-        description: "David's GreySkull LP training log",
+        name: 'Lifts',
+        short_name: 'Lifts',
+        description: 'Barbell linear progression log with food and bodyweight tracking',
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#0e0f12',

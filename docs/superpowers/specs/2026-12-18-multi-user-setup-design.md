@@ -20,7 +20,7 @@ Each colour is an accent with dark button text (`--accent-ink: #0e0f12`).
 
 | Id | Name | Accent |
 |---|---|---|
-| red | Red | `#f05252` (default; David's existing installs keep red) |
+| red | Red | `#f25c5c` (default; David's existing installs keep red) |
 | orange | Orange | `#f97316` |
 | green | Green | `#22c55e` |
 | teal | Teal | `#14b8a6` |
