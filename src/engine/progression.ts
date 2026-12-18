@@ -1,5 +1,6 @@
 import { ACCESSORY_TOP_REPS, EXERCISE_IDS, EXERCISES, slotInfo, TEMPLATES } from './programme';
-import type { ExerciseId, ExerciseLog, Override, Session, Settings } from './types';
+import { gslpId, isGslp } from './types';
+import type { ExerciseId, ExerciseLog, GslpSession, Override, Session, Settings } from './types';
 import { ceilToLoadable, floorToLoadable, nextAbove } from './weights';
 
 export type Outcome = 'success' | 'fail' | 'incomplete' | 'skipped';
@@ -14,7 +15,7 @@ export interface Decision {
 export function classify(log: ExerciseLog): Outcome {
   const done = log.sets.filter((s) => s.reps !== null);
   if (done.length === 0) return 'skipped';
-  if (EXERCISES[log.exerciseId].kind === 'accessory') {
+  if (EXERCISES[gslpId(log.exerciseId)].kind === 'accessory') {
     return done.length === log.sets.length && done.every((s) => (s.reps as number) >= ACCESSORY_TOP_REPS) ? 'success' : 'incomplete';
   }
   if (done.some((s) => (s.reps as number) < s.targetReps)) return 'fail';
@@ -22,7 +23,7 @@ export function classify(log: ExerciseLog): Outcome {
 }
 
 type Event =
-  | { at: string; id: string; kind: 'session'; session: Session }
+  | { at: string; id: string; kind: 'session'; session: GslpSession }
   | { at: string; id: string; kind: 'override'; override: Override };
 
 export function deriveState(s: Settings, sessions: Session[], overrides: Override[]): { state: ProgressState; decisions: Decision[] } {
@@ -31,7 +32,7 @@ export function deriveState(s: Settings, sessions: Session[], overrides: Overrid
   for (const id of EXERCISE_IDS) state[id] = { workingKg: floorToLoadable(eqOf(id), s.exercises[id].startKg), streak: 0 };
 
   const events: Event[] = [
-    ...sessions.filter((x) => x.status === 'finished').map((session): Event => ({ at: session.startedAt, id: session.id, kind: 'session', session })),
+    ...sessions.filter(isGslp).filter((x) => x.status === 'finished').map((session): Event => ({ at: session.startedAt, id: session.id, kind: 'session', session })),
     ...overrides.map((override): Event => ({ at: override.at, id: override.id, kind: 'override', override })),
   ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
@@ -46,7 +47,7 @@ export function deriveState(s: Settings, sessions: Session[], overrides: Overrid
       continue;
     }
     for (const log of ev.session.entries) {
-      const id = log.exerciseId;
+      const id = gslpId(log.exerciseId);
       const cfg = s.exercises[id];
       const eq = eqOf(id);
       const outcome = classify(log);

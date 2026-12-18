@@ -2,6 +2,7 @@ import { toG, toKg } from './grams';
 import type {
   Equipment, EquipmentId, ExerciseId, ExerciseKind, ExerciseSettings, Session, Settings, TemplateId,
 } from './types';
+import { isGslp } from './types';
 import { loadableWeights, rangeKg } from './weights';
 
 export interface ExerciseDef {
@@ -46,7 +47,7 @@ export function slotInfo(slot: number): { templateId: TemplateId; week: 1 | 2; d
 }
 
 export function nextSlot(sessions: Session[]): number {
-  const finished = sessions.filter((s) => s.status === 'finished');
+  const finished = sessions.filter(isGslp).filter((s) => s.status === 'finished');
   if (finished.length === 0) return 0;
   const last = finished.reduce((a, b) => (b.startedAt > a.startedAt || (b.startedAt === a.startedAt && b.id > a.id) ? b : a));
   return (last.slot + 1) % ROTATION.length;

@@ -25,17 +25,35 @@ export interface Settings {
   exercises: Record<ExerciseId, ExerciseSettings>;
 }
 
-export interface SetLog { targetReps: number; reps: number | null; amrap: boolean }
-export interface ExerciseLog { exerciseId: ExerciseId; weightKg: number; sets: SetLog[] }
+/** A library exercise id (including the GSLP ExerciseIds) or 'c-<uuid>' for your own. */
+export type LiftId = string;
 
-export interface Session {
+/** weightKg is set per set in own-plan sessions (the weight can change mid-exercise). */
+export interface SetLog { targetReps: number; reps: number | null; amrap: boolean; weightKg?: number }
+/** In GSLP sessions exerciseId is always an ExerciseId. In own-plan sessions weightKg is the heaviest set logged. */
+export interface ExerciseLog { exerciseId: LiftId; weightKg: number; sets: SetLog[] }
+
+interface SessionBase {
   id: string;
-  templateId: TemplateId;
-  slot: number; // 0..5
   startedAt: string; // ISO
   finishedAt: string | null;
   status: 'in_progress' | 'finished';
   entries: ExerciseLog[];
 }
+export interface GslpSession extends SessionBase {
+  kind?: undefined;
+  templateId: TemplateId;
+  slot: number; // 0..5
+}
+export interface CustomSession extends SessionBase {
+  kind: 'custom';
+  workoutId: string;
+  workoutName: string; // snapshot: renaming a workout never rewrites history
+}
+export type Session = GslpSession | CustomSession;
+
+/** GSLP sessions only ever log the GSLP exercises. */
+export const gslpId = (id: LiftId) => id as ExerciseId;
+export const isGslp = (s: Session): s is GslpSession => s.kind !== 'custom';
 
 export interface Override { id: string; exerciseId: ExerciseId; weightKg: number; at: string; note?: string }
