@@ -1,4 +1,4 @@
-# GSLP Tracker
+# David's Lifts
 
 A workout log for a modified Phrak's GreySkull LP programme. It runs on your iPhone as an installed web app (PWA).
 
@@ -20,6 +20,7 @@ Design: [`docs/superpowers/specs/2026-12-18-gslp-tracker-design.md`](docs/superp
    - The rest timer starts each time you log a set.
 4. **Finish** saves the workout and works out the next weights. A failed set (under 5 reps) deloads that lift by 10%, rounded down to a weight you can load. Lifts you skip or don't finish keep their weight.
 5. **History:** tap any workout to fix a typo. Weights after it are recalculated.
+6. **Progress:** pick a lift to see its working-weight chart (amber ▲ marks deloads), its estimated one-rep max (Epley) and its records: heaviest weight, best estimated 1RM and most reps at each weight. Touch a chart to read individual workouts; *Show data* lists every point.
 
 ### iPhone limitations
 
@@ -67,6 +68,15 @@ Cloudflare Pages also works (build command `npm run build`, output `dist`). `pub
 ### Installing on the iPhone
 
 Open the address in **Safari**, tap **Share → Add to Home Screen**, then open it from the Home Screen icon.
+
+### Getting the new name and icon on an already-installed app
+
+iOS keeps the name and icon an app had when you added it to the Home Screen. Everything inside the app updates by itself. To pick up a new name or icon without losing data:
+
+1. In the app, go to **Settings → Backup → Export** and save the file to Files / iCloud Drive.
+2. Press and hold the Home Screen icon, choose **Remove App**, then **Delete from Home Screen**.
+3. In **Safari**, open the app address, then tap **Share → Add to Home Screen**.
+4. Open the new icon, go to **Settings → Restore from a backup → Import**, and pick the file.
 
 ### Updating
 

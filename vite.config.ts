@@ -11,9 +11,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/apple-touch-icon-180.png'],
       manifest: {
-        name: 'GSLP Tracker',
-        short_name: 'GSLP',
-        description: 'Workout log for a GreySkull LP programme',
+        name: "David's Lifts",
+        short_name: "David's Lifts",
+        description: "David's GreySkull LP training log",
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#0e0f12',

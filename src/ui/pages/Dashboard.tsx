@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../../data/db';
 import { startSession } from '../../data/repo';
 import { EXERCISE_IDS, EXERCISES, prescribe, slotInfo, TEMPLATES, upcomingIncreases } from '../../engine';
+import { APP_NAME } from '../brand';
 import { fmtDate, fmtKg, newId } from '../format';
 import { useAppData } from '../useAppData';
 
@@ -18,7 +19,7 @@ export default function Dashboard() {
   if (!settings || !derived) {
     return (
       <main className="page">
-        <h1>GSLP</h1>
+        <h1>{APP_NAME}</h1>
         <section className="card hero">
           <h3>Let&apos;s get set up</h3>
           <p className="muted">Tell the app what you lift now and it will handle the rest.</p>
@@ -45,7 +46,7 @@ export default function Dashboard() {
 
   return (
     <main className="page">
-      <h1>GSLP</h1>
+      <h1>{APP_NAME}</h1>
 
       {sinceBackup >= BACKUP_EVERY && (
         <Link to="/settings" className="banner" style={{ textDecoration: 'none' }}>

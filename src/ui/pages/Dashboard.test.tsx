@@ -78,3 +78,9 @@ test('double-tapping start creates one workout', async () => {
   await new Promise((r) => setTimeout(r, 50));
   expect(await db.sessions.count()).toBe(1);
 });
+
+test("the app is branded David's Lifts", async () => {
+  await seedSettings();
+  renderPage();
+  expect(await screen.findByRole('heading', { level: 1, name: "David's Lifts" })).toBeInTheDocument();
+});
