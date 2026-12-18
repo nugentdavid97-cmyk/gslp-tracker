@@ -4,6 +4,8 @@ import { db } from '../../data/db';
 import { startSession } from '../../data/repo';
 import { EXERCISE_IDS, EXERCISES, prescribe, slotInfo, TEMPLATES, upcomingIncreases } from '../../engine';
 import { APP_NAME } from '../brand';
+import LogWeight from '../components/LogWeight';
+import TodayCard from '../components/TodayCard';
 import { fmtDate, fmtKg, newId } from '../format';
 import { useAppData } from '../useAppData';
 
@@ -11,7 +13,7 @@ const DAY_NAMES = { Mon: 'Monday', Wed: 'Wednesday', Fri: 'Friday' } as const;
 const BACKUP_EVERY = 10;
 
 export default function Dashboard() {
-  const { ready, settings, derived, sessions, meta, nextSlot, inProgress } = useAppData();
+  const { ready, settings, derived, sessions, meta, nextSlot, inProgress, targets, todayTotals, profile, weights, trendKg, today } = useAppData();
   const navigate = useNavigate();
   const [starting, setStarting] = useState(false);
 
@@ -53,6 +55,9 @@ export default function Dashboard() {
           {sinceBackup} workouts since your last backup — tap to back up in Settings.
         </Link>
       )}
+
+      <TodayCard targets={targets} todayTotals={todayTotals} profile={profile} />
+      <LogWeight weights={weights} trendKg={trendKg} today={today} />
 
       <section className="card hero">
         <div className="row between">
@@ -98,6 +103,8 @@ export default function Dashboard() {
           </div>
         ))}
       </section>
+
+      <Link className="btn" to="/plates">Plate calculator</Link>
     </main>
   );
 }

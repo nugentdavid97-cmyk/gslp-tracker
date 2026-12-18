@@ -159,3 +159,13 @@ details.section > .body { padding: 0 16px 16px; display: flex; flex-direction: c
 .chip-btn { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 14px; white-space: nowrap; color: var(--muted); }
 .chip-btn[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .navbar { grid-template-columns: repeat(5, 1fr); }
+
+/* Nutrition */
+a.link-card { display: block; color: inherit; text-decoration: none; }
+.today-left { font-size: 34px; font-weight: 800; line-height: 1; }
+.today-left.over { color: var(--warn); }
+.meter { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-top: 8px; }
+.meter > div { height: 100%; background: var(--accent); border-radius: 3px; }
+.meter.over > div { background: var(--warn); }
+select { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); padding: 0 10px; font: inherit; }
+input[type='date'] { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); padding: 0 10px; font: inherit; }

@@ -16,3 +16,5 @@ export function fmtDay(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 }
+/** 2780 -> '2,780' */
+export const fmtInt = (n: number): string => Math.round(n).toLocaleString('en-GB');

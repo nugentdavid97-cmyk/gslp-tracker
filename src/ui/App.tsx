@@ -1,6 +1,7 @@
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import NavBar from './NavBar';
 import Dashboard from './pages/Dashboard';
+import Food from './pages/Food';
 import History from './pages/History';
 import Plates from './pages/Plates';
 import Progress from './pages/Progress';
@@ -15,6 +16,7 @@ function Shell() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/workout" element={<Workout />} />
+        <Route path="/food" element={<Food />} />
         <Route path="/progress" element={<Progress />} />
         <Route path="/history" element={<History />} />
         <Route path="/history/:id" element={<SessionEdit />} />

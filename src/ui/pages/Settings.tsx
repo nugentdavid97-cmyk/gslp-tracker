@@ -7,6 +7,7 @@ import {
   type BarbellEquipment, type EquipmentId, type ExerciseId, type Settings as S,
 } from '../../engine';
 import NumField from '../components/NumField';
+import ProfileCard from '../components/ProfileCard';
 import { fmtKg, newId } from '../format';
 import { useAppData } from '../useAppData';
 
@@ -23,7 +24,7 @@ function setEx(s: S, id: ExerciseId, patch: Partial<S['exercises'][ExerciseId]>)
 }
 
 export default function Settings() {
-  const { ready, settings } = useAppData();
+  const { ready, settings, profile, trendKg, today } = useAppData();
   const firstRun = ready && !settings;
   const [draft, setDraft] = useState<S | null>(null);
   const [saved, setSaved] = useState(false);
@@ -164,6 +165,7 @@ export default function Settings() {
       {saveError && <p className="error">{saveError}</p>}
       {saved && !dirty && <p className="muted small">Saved.</p>}
 
+      {settings && <ProfileCard key={gen} profile={profile} trendKg={trendKg} today={today} />}
       {settings && <OverrideCard />}
       <BackupCard canExport={Boolean(settings)} onImported={onImported} />
     </main>
