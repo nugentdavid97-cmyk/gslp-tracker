@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  EXERCISES, loadableWeights, type ExerciseLog, type Settings,
+  EXERCISES, gslpId, loadableWeights, type ExerciseLog, type Settings,
 } from '../../engine';
 import { fmtKg } from '../format';
 import PlateInfo from './PlateInfo';
@@ -18,8 +18,9 @@ interface Props {
 }
 
 export default function ExerciseCard({ entry, settings, last, onChange, onSetLogged }: Props) {
-  const def = EXERCISES[entry.exerciseId];
-  const eq = settings.equipment[settings.exercises[entry.exerciseId].equipmentId];
+  const id = gslpId(entry.exerciseId);
+  const def = EXERCISES[id];
+  const eq = settings.equipment[settings.exercises[id].equipmentId];
   const [repSheet, setRepSheet] = useState<{ index: number; reps: number } | null>(null);
   const [weightSheet, setWeightSheet] = useState<number | null>(null);
   const allDone = entry.sets.every((s) => s.reps !== null);

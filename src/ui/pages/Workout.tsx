@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../../data/db';
 import { deleteSession, finishSession, updateEntry } from '../../data/repo';
-import { lastPerformance, slotInfo, type ExerciseLog } from '../../engine';
+import { gslpId, isGslp, lastLift, lastPerformance, restFor, slotInfo, type ExerciseLog } from '../../engine';
 import { primeAudio } from '../beep';
+import CustomExerciseCard from '../components/CustomExerciseCard';
 import ExerciseCard from '../components/ExerciseCard';
 import RestTimer from '../components/RestTimer';
 import { loadTimer, startTimer, storeTimer, type Timer } from '../timer';
@@ -13,7 +14,7 @@ import { useWakeLock } from '../useWakeLock';
 const DAY_NAMES = { Mon: 'Monday', Wed: 'Wednesday', Fri: 'Friday' } as const;
 
 export default function Workout() {
-  const { ready, settings, sessions, inProgress: session } = useAppData();
+  const { ready, settings, sessions, inProgress: session, plan } = useAppData();
   const navigate = useNavigate();
   const [timer, setTimerState] = useState<Timer | null>(loadTimer);
   useWakeLock(Boolean(session));
@@ -30,7 +31,6 @@ export default function Workout() {
     );
   }
 
-  const info = slotInfo(session.slot);
   const update = (i: number, fn: (e: ExerciseLog) => ExerciseLog) => updateEntry(db, session.id, i, fn);
 
   const finish = async () => {
@@ -54,18 +54,36 @@ export default function Workout() {
         <Link to="/" className="btn ghost" aria-label="Back to home">‹ Home</Link>
         <button type="button" className="btn primary" onClick={finish}>Finish</button>
       </div>
-      <div>
-        <h1>Week {info.week} · {DAY_NAMES[info.day]}</h1>
-        <p className="muted">Workout {info.templateId}</p>
-      </div>
-      {session.entries.map((entry, i) => (
+      {isGslp(session) ? (
+        <div>
+          <h1>Week {slotInfo(session.slot).week} · {DAY_NAMES[slotInfo(session.slot).day]}</h1>
+          <p className="muted">Workout {session.templateId}</p>
+        </div>
+      ) : (
+        <div>
+          <h1>{session.workoutName}</h1>
+          <p className="muted">Your plan · weights start from last time</p>
+        </div>
+      )}
+      {!isGslp(session) && session.entries.map((entry, i) => (
+        <CustomExerciseCard
+          key={`${entry.exerciseId}-${i}`}
+          entry={entry}
+          plan={plan}
+          settings={settings}
+          last={lastLift(sessions.filter((x) => x.id !== session.id), entry.exerciseId)}
+          onChange={(e) => update(i, e)}
+          onSetLogged={() => { primeAudio(); setTimer(startTimer(Date.now(), restFor(plan, session.workoutId, entry.exerciseId))); }}
+        />
+      ))}
+      {isGslp(session) && session.entries.map((entry, i) => (
         <ExerciseCard
           key={entry.exerciseId}
           entry={entry}
           settings={settings}
-          last={lastPerformance(sessions, entry.exerciseId, session.id)}
+          last={lastPerformance(sessions, gslpId(entry.exerciseId), session.id)}
           onChange={(e) => update(i, e)}
-          onSetLogged={() => { primeAudio(); setTimer(startTimer(Date.now(), settings.exercises[entry.exerciseId].restSec)); }}
+          onSetLogged={() => { primeAudio(); setTimer(startTimer(Date.now(), settings.exercises[gslpId(entry.exerciseId)].restSec)); }}
         />
       ))}
       <button type="button" className="btn danger" onClick={discard}>Discard workout</button>

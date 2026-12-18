@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { db } from '../../data/db';
 import { deleteSession, putSession } from '../../data/repo';
-import { lastPerformance, slotInfo, type Session } from '../../engine';
+import { gslpId, isGslp, lastLift, lastPerformance, slotInfo, type Session } from '../../engine';
+import CustomExerciseCard from '../components/CustomExerciseCard';
 import ExerciseCard from '../components/ExerciseCard';
 import { fmtDate } from '../format';
 import { useAppData } from '../useAppData';
 
 export default function SessionEdit() {
   const { id } = useParams();
-  const { ready, settings, sessions } = useAppData();
+  const { ready, settings, sessions, plan } = useAppData();
   const navigate = useNavigate();
   const original = sessions.find((s) => s.id === id);
   const [draft, setDraft] = useState<Session | null>(null);
@@ -26,7 +27,6 @@ export default function SessionEdit() {
   }
   if (!draft) return <main className="page" />;
 
-  const info = slotInfo(draft.slot);
   const dirty = JSON.stringify(draft) !== JSON.stringify(original);
   const save = async () => { await putSession(db, draft); navigate('/history'); };
   const remove = async () => {
@@ -40,18 +40,23 @@ export default function SessionEdit() {
       <Link to="/history" className="btn ghost" style={{ alignSelf: 'flex-start' }}>‹ History</Link>
       <div>
         <h1>Edit workout</h1>
-        <p className="muted">{fmtDate(draft.startedAt)} · {info.templateId} · Week {info.week}</p>
+        <p className="muted">
+          {fmtDate(draft.startedAt)} · {isGslp(draft) ? `${draft.templateId} · Week ${slotInfo(draft.slot).week}` : draft.workoutName}
+        </p>
       </div>
-      <p className="muted small">Changes here recalculate every weight that came after this workout.</p>
-      {draft.entries.map((entry, i) => (
-        <ExerciseCard
-          key={entry.exerciseId}
-          entry={entry}
-          settings={settings}
-          last={lastPerformance(sessions.filter((s) => s.startedAt < draft.startedAt), entry.exerciseId)}
-          onChange={(fn) => setDraft((d) => (d ? { ...d, entries: d.entries.map((x, j) => (j === i ? fn(x) : x)) } : d))}
-        />
-      ))}
+      {isGslp(draft) && <p className="muted small">Changes here recalculate every weight that came after this workout.</p>}
+      {draft.entries.map((entry, i) => {
+        const before = sessions.filter((s) => s.startedAt < draft.startedAt);
+        const onChange = (fn: (e: typeof entry) => typeof entry) =>
+          setDraft((d) => (d ? ({ ...d, entries: d.entries.map((x, j) => (j === i ? fn(x) : x)) } as Session) : d));
+        return isGslp(draft) ? (
+          <ExerciseCard key={entry.exerciseId} entry={entry} settings={settings}
+            last={lastPerformance(before, gslpId(entry.exerciseId))} onChange={onChange} />
+        ) : (
+          <CustomExerciseCard key={`${entry.exerciseId}-${i}`} entry={entry} plan={plan} settings={settings}
+            last={lastLift(before, entry.exerciseId)} onChange={onChange} />
+        );
+      })}
       <button type="button" className="btn primary big" disabled={!dirty} onClick={save}>Save changes</button>
       <button type="button" className="btn danger" onClick={remove}>Delete workout</button>
     </main>

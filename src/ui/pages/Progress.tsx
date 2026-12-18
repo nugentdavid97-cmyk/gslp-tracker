@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
-  e1rmHistory, EXERCISE_IDS, EXERCISES, fmtBodyweight, KG_PER_LB, kgToStLb, records, weightHistory,
-  type BodyweightUnit, type ExerciseId, type TrendPoint,
+  e1rmHistory, EXERCISE_IDS, EXERCISES, fmtBodyweight, isGslpLift, KG_PER_LB, kgToStLb, liftEquipment, liftName, records, weightHistory,
+  type BodyweightUnit, type ExerciseId, type LiftId, type PlanConfig, type Session, type TrendPoint,
 } from '../../engine';
 import LineChart from '../components/LineChart';
 import { fmtDate, fmtDay, fmtKg, shiftDate } from '../format';
@@ -13,16 +13,26 @@ const ORDER: ExerciseId[] = [
 ];
 const ms = (iso: string) => new Date(iso).getTime();
 
+/** GSLP: the programme's lifts, then anything else logged. Own plan: lifts logged, plan order first. */
+function liftOrder(plan: PlanConfig, sessions: Session[]): LiftId[] {
+  const logged = new Set(sessions.filter((s) => s.status === 'finished')
+    .flatMap((s) => s.entries.filter((e) => e.sets.some((x) => (x.reps ?? 0) >= 1)).map((e) => e.exerciseId)));
+  const planned = plan.mode === 'gslp' ? ORDER : plan.workouts.flatMap((w) => w.items.map((i) => i.exerciseId)).filter((id) => logged.has(id));
+  return [...new Set([...planned, ...logged])];
+}
+
 export default function Progress() {
-  const { ready, sessions, derived, weights: bodyweights, profile } = useAppData();
-  const [id, setId] = useState<ExerciseId | 'bodyweight'>('bench');
+  const { ready, sessions, derived, weights: bodyweights, profile, plan } = useAppData();
+  const [picked, setId] = useState<LiftId | 'bodyweight' | null>(null);
   if (!ready) return <main className="page"><h1>Progress</h1></main>;
+  const lifts = liftOrder(plan, sessions);
+  const id = picked ?? lifts[0] ?? 'bodyweight';
   const chips = (
     <div className="chip-scroll" role="group" aria-label="Lift">
       <button type="button" className="chip-btn" aria-pressed={id === 'bodyweight'} onClick={() => setId('bodyweight')}>Bodyweight</button>
-      {ORDER.map((x) => (
+      {lifts.map((x) => (
         <button key={x} type="button" className="chip-btn" aria-pressed={x === id} onClick={() => setId(x)}>
-          {EXERCISES[x].name}
+          {liftName(x, plan)}
         </button>
       ))}
     </div>
@@ -30,12 +40,14 @@ export default function Progress() {
   if (id === 'bodyweight') {
     return <main className="page"><h1>Progress</h1>{chips}<Bodyweight weights={bodyweights} unit={profile.bodyweightUnit ?? 'kg'} /></main>;
   }
-  const def = EXERCISES[id];
-  const main = def.kind === 'main';
-  const each = def.perDumbbell ? ' each' : '';
+  const def = isGslpLift(id) ? EXERCISES[id] : null;
+  const each = (def ? def.perDumbbell : liftEquipment(id, plan) === 'dumbbells') ? ' each' : '';
 
   const weights = weightHistory(sessions, derived?.decisions ?? [], id);
-  const e1rm = main ? e1rmHistory(sessions, id) : [];
+  const all1rm = e1rmHistory(sessions, id);
+  // e1RM for GSLP main lifts and any own-plan lift lifted with weight on.
+  const main = def ? def.kind === 'main' : all1rm.some((p) => p.kg > 0);
+  const e1rm = main ? all1rm : [];
   const pr = records(sessions, id);
 
   return (

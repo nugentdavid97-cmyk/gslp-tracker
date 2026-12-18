@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -13,7 +14,7 @@ import Settings from './Settings';
 
 const today = localDate();
 beforeEach(async () => { await resetDb(); await seedSettings(); localStorage.clear(); document.documentElement.removeAttribute('style'); });
-const at = (el: JSX.Element) => render(<MemoryRouter><Routes><Route path="/" element={el} /></Routes></MemoryRouter>);
+const at = (el: ReactElement) => render(<MemoryRouter><Routes><Route path="/" element={el} /></Routes></MemoryRouter>);
 
 test('Settings saves your name, bodyweight unit and colour, and the colour applies', async () => {
   at(<Settings />);

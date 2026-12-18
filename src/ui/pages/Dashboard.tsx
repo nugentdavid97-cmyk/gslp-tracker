@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { db } from '../../data/db';
 import { startSession } from '../../data/repo';
-import { appTitle, EXERCISE_IDS, EXERCISES, prescribe, slotInfo, TEMPLATES, upcomingIncreases } from '../../engine';
+import { appTitle, EXERCISE_IDS, EXERCISES, isGslp, prescribe, slotInfo, TEMPLATES, upcomingIncreases } from '../../engine';
 import LogWeight from '../components/LogWeight';
+import OwnPlanHero from '../components/OwnPlanHero';
 import TodayCard from '../components/TodayCard';
 import { fmtDate, fmtKg, newId } from '../format';
 import { useAppData } from '../useAppData';
@@ -12,14 +13,17 @@ const DAY_NAMES = { Mon: 'Monday', Wed: 'Wednesday', Fri: 'Friday' } as const;
 const BACKUP_EVERY = 10;
 
 export default function Dashboard() {
-  const { ready, settings, derived, sessions, meta, nextSlot, inProgress, targets, todayTotals, profile, weights, trendKg, today } = useAppData();
+  const { ready, settings, derived, sessions, meta, nextSlot, inProgress, targets, todayTotals, profile, weights, trendKg, today, plan } = useAppData();
   const navigate = useNavigate();
   const [starting, setStarting] = useState(false);
 
   if (!ready) return <main className="page" />;
   if (!settings || !derived) return <Navigate to="/setup" replace />;
 
-  const slot = inProgress ? inProgress.slot : nextSlot;
+  // An in-progress workout decides which card shows; otherwise the chosen plan does.
+  const own = inProgress ? !isGslp(inProgress) : plan.mode === 'custom';
+  const gslpInProgress = inProgress && isGslp(inProgress) ? inProgress : undefined;
+  const slot = gslpInProgress ? gslpInProgress.slot : nextSlot;
   const info = slotInfo(slot);
   const lifts = TEMPLATES[info.templateId].filter((id) => settings.exercises[id].enabled);
   const finished = sessions.filter((s) => s.status === 'finished');
@@ -50,7 +54,8 @@ export default function Dashboard() {
       <TodayCard targets={targets} todayTotals={todayTotals} profile={profile} />
       <LogWeight weights={weights} trendKg={trendKg} today={today} unit={profile.bodyweightUnit} />
 
-      <section className="card hero">
+      {own && <OwnPlanHero plan={plan} sessions={sessions} inProgress={inProgress && !isGslp(inProgress) ? inProgress : undefined} />}
+      {!own && <section className="card hero">
         <div className="row between">
           <h2 style={{ margin: 0 }}>{inProgress ? 'In progress' : 'Next workout'}</h2>
           <span className="chip">{info.templateId}</span>
@@ -65,14 +70,14 @@ export default function Dashboard() {
           ))}
         </ul>
         <button type="button" className="btn primary big" onClick={start} disabled={starting}>{inProgress ? 'Resume workout' : 'Start workout'}</button>
-      </section>
+      </section>}
 
       <div className="grid2">
         <div className="stat"><div className="label">Workouts completed</div><div className="value num">{finished.length}</div></div>
         <div className="stat"><div className="label">Last workout</div><div className="value">{last ? fmtDate(last.startedAt) : '—'}</div></div>
       </div>
 
-      {upcoming.length > 0 && (
+      {!own && upcoming.length > 0 && (
         <>
           <h2>Goes up next success</h2>
           <div className="row wrap">
@@ -83,8 +88,8 @@ export default function Dashboard() {
         </>
       )}
 
-      <h2>Working weights</h2>
-      <section className="card">
+      {!own && <h2>Working weights</h2>}
+      {!own && <section className="card">
         {EXERCISE_IDS.filter((id) => settings.exercises[id].enabled).map((id) => (
           <div key={id} className="row between">
             <span>{EXERCISES[id].name}</span>
@@ -93,7 +98,7 @@ export default function Dashboard() {
             </span>
           </div>
         ))}
-      </section>
+      </section>}
 
       <Link className="btn" to="/plates">Plate calculator</Link>
     </main>

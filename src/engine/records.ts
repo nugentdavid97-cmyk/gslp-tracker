@@ -1,5 +1,5 @@
 import type { Decision } from './progression';
-import type { ExerciseId, Session } from './types';
+import type { LiftId, Session } from './types';
 
 /** Estimated one-rep max (Epley), rounded to 0.1 kg. A single rep is the weight itself. */
 export function epley(kg: number, reps: number): number {
@@ -17,38 +17,48 @@ export interface Records {
 }
 
 /** Finished sessions that logged at least one counted set (reps >= 1) of the exercise, oldest first. */
-function logsFor(sessions: Session[], id: ExerciseId) {
+/**
+ * Finished sessions that logged at least one counted set (reps >= 1) of the exercise, oldest first.
+ * Each counted set carries its own weight (own-plan sets) or the exercise's weight (GSLP); kg is the heaviest.
+ */
+function logsFor(sessions: Session[], id: LiftId) {
   return sessions
     .filter((s) => s.status === 'finished')
     .sort((a, b) => (a.startedAt < b.startedAt ? -1 : a.startedAt > b.startedAt ? 1 : 0))
     .flatMap((s) => {
       const log = s.entries.find((e) => e.exerciseId === id);
-      const reps = (log?.sets ?? []).map((x) => x.reps ?? 0).filter((r) => r >= 1);
-      return log && reps.length ? [{ session: s, kg: log.weightKg, reps }] : [];
+      if (!log) return [];
+      const sets = log.sets.filter((x) => (x.reps ?? 0) >= 1).map((x) => ({ kg: x.weightKg ?? log.weightKg, reps: x.reps as number }));
+      return sets.length ? [{ session: s, kg: Math.max(...sets.map((x) => x.kg)), sets }] : [];
     });
 }
 
-export function weightHistory(sessions: Session[], decisions: Decision[], id: ExerciseId): WeightPoint[] {
+export function weightHistory(sessions: Session[], decisions: Decision[], id: LiftId): WeightPoint[] {
   const deloads = new Set(decisions.filter((d) => d.exerciseId === id && d.change === 'deload').map((d) => d.sessionId));
   return logsFor(sessions, id).map(({ session, kg }) => ({ at: session.startedAt, kg, deload: deloads.has(session.id) }));
 }
 
-export function e1rmHistory(sessions: Session[], id: ExerciseId): E1rmPoint[] {
-  return logsFor(sessions, id).map(({ session, kg, reps }) => {
-    const best = Math.max(...reps);
-    return { at: session.startedAt, kg: epley(kg, best), setKg: kg, reps: best };
+export function e1rmHistory(sessions: Session[], id: LiftId): E1rmPoint[] {
+  return logsFor(sessions, id).map(({ session, sets }) => {
+    let best: E1rmPoint | null = null;
+    for (const x of sets) {
+      const e = epley(x.kg, x.reps);
+      if (!best || e > best.kg || (e === best.kg && x.reps > best.reps)) best = { at: session.startedAt, kg: e, setKg: x.kg, reps: x.reps };
+    }
+    return best as E1rmPoint;
   });
 }
 
-export function records(sessions: Session[], id: ExerciseId): Records {
+export function records(sessions: Session[], id: LiftId): Records {
   const logs = logsFor(sessions, id);
   let heaviest: Records['heaviest'] = null;
   const byWeight = new Map<number, { kg: number; reps: number; at: string }>();
-  for (const { session, kg, reps } of logs) {
+  for (const { session, kg, sets } of logs) {
     if (!heaviest || kg > heaviest.kg) heaviest = { kg, at: session.startedAt };
-    const best = Math.max(...reps);
-    const cur = byWeight.get(kg);
-    if (!cur || best > cur.reps) byWeight.set(kg, { kg, reps: best, at: session.startedAt });
+    for (const x of sets) {
+      const cur = byWeight.get(x.kg);
+      if (!cur || x.reps > cur.reps) byWeight.set(x.kg, { kg: x.kg, reps: x.reps, at: session.startedAt });
+    }
   }
   let bestE1rm: E1rmPoint | null = null;
   for (const p of e1rmHistory(sessions, id)) if (!bestE1rm || p.kg > bestE1rm.kg) bestE1rm = p;

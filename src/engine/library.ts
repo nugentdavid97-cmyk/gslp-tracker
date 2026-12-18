@@ -41,6 +41,9 @@ export const LIBRARY: LibraryLift[] = [
   ...(Object.keys(GSLP_EQUIPMENT) as ExerciseId[]).map((id) => ({ id, name: EXERCISES[id].name, equipment: GSLP_EQUIPMENT[id] })),
   ...EXTRAS.map(([id, name, equipment]) => ({ id, name, equipment })),
 ];
+/** True for the GSLP programme's own exercises. */
+export const isGslpLift = (id: LiftId): id is ExerciseId => id in EXERCISES;
+
 const BY_ID = new Map(LIBRARY.map((l) => [l.id, l]));
 
 function find(id: LiftId, plan: { exercises: CustomExercise[] }): LibraryLift | undefined {

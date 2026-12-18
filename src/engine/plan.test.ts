@@ -77,3 +77,12 @@ test('GSLP progression and rotation ignore own-plan sessions', () => {
   expect(deriveState(s, withCustom, []).state).toEqual(deriveState(s, g, []).state);
   expect(nextSlot(withCustom)).toBe(nextSlot(g));
 });
+
+test('PRs and weight history for own-plan lifts use the heaviest set logged', async () => {
+  const { records, weightHistory } = await import('./records');
+  const s = [custom('c', 'w1', '09', [{ exerciseId: 'c-1', weightKg: 45, sets: [
+    { targetReps: 8, reps: 8, amrap: false, weightKg: 40 }, { targetReps: 8, reps: 6, amrap: false, weightKg: 42.5 }, { targetReps: 8, reps: null, amrap: false }] }])];
+  expect(records(s, 'c-1').heaviest).toEqual({ kg: 42.5, at: '2026-01-09T10:00:00.000Z' });
+  expect(weightHistory(s, [], 'c-1')).toEqual([{ at: '2026-01-09T10:00:00.000Z', kg: 42.5, deload: false }]);
+  expect(records(s, 'c-1').bestE1rm).toMatchObject({ kg: 51, setKg: 42.5, reps: 6 }); // 42.5 × 6 beats 40 × 8 (50.7)
+});

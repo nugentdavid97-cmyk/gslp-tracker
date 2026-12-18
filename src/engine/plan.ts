@@ -31,3 +31,20 @@ export function lastLift(sessions: Session[], id: LiftId): { kg: number; reps: n
   }
   return null;
 }
+
+/** A new own-plan session: each exercise starts at the weight last lifted (0 if new), with the plan's sets × reps. */
+export function buildCustomSession(workout: CustomWorkout, sessions: Session[], now: string, id: string): CustomSession {
+  return {
+    kind: 'custom', id, workoutId: workout.id, workoutName: workout.name, startedAt: now, finishedAt: null, status: 'in_progress',
+    entries: workout.items.map((it) => ({
+      exerciseId: it.exerciseId,
+      weightKg: lastLift(sessions, it.exerciseId)?.kg ?? 0,
+      sets: Array.from({ length: it.sets }, () => ({ targetReps: it.reps, reps: null, amrap: false })),
+    })),
+  };
+}
+
+/** Rest time for an exercise in an own-plan session (90 s if the workout or exercise has since been removed). */
+export function restFor(plan: PlanConfig, workoutId: string, exerciseId: LiftId): number {
+  return plan.workouts.find((w) => w.id === workoutId)?.items.find((i) => i.exerciseId === exerciseId)?.restSec ?? 90;
+}
