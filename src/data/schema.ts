@@ -59,7 +59,9 @@ export const FoodSchema = z.object({
 });
 
 const amount = z.object({ grams: grams.optional(), servings: grams.optional() });
+const perUnit = z.object({ kcal: grams, protein: grams, carbs: maybe, fat: maybe });
 const mealItem = z.object({
+  per: perUnit.optional(),
   name: z.string(), brand: z.string().optional(), foodId: z.string().optional(), amount,
   kcal: grams, protein: grams, carbs: maybe, fat: maybe,
 });

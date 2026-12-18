@@ -107,3 +107,30 @@ test('if the scanner engine cannot start, you are told and the camera stops', as
   expect(stop).toHaveBeenCalledTimes(2);
   expect(reset).toHaveBeenCalled();
 });
+
+test('if saving a scanned food fails you get a message, not a frozen screen', async () => {
+  const fetchFn = vi.fn((_u: string) => json({ status: 1, code: CODE, product: beans }));
+  const spy = vi.spyOn(db.foods, 'put').mockRejectedValueOnce(new Error('disk full'));
+  const sheet = await open('Scan', { fetchFn, detector: sees([CODE]), getUserMedia: camera().getUserMedia });
+  expect(await within(sheet).findByText(/couldn.t save/i)).toBeInTheDocument();
+  expect(within(sheet).getByRole('button', { name: 'Scan again' })).toBeInTheDocument();
+  spy.mockRestore();
+});
+
+test('if saving a search result fails you get a message', async () => {
+  const fetchFn = vi.fn((_u: string) => json({ products: [{ code: CODE, ...beans }] }));
+  const spy = vi.spyOn(db.foods, 'put').mockRejectedValueOnce(new Error('disk full'));
+  const sheet = await open('Search', { fetchFn });
+  await userEvent.type(within(sheet).getByLabelText('Search foods'), 'beans{Enter}');
+  await userEvent.click(await within(sheet).findByRole('button', { name: /Baked Beans/ }));
+  expect(await within(sheet).findByText(/couldn.t save/i)).toBeInTheDocument();
+  spy.mockRestore();
+});
+
+test('add-food tabs are proper tabs: selected tab labels the panel', async () => {
+  const sheet = await open('Search', { fetchFn: vi.fn() });
+  const tab = within(sheet).getByRole('tab', { name: 'Search' });
+  expect(tab).toHaveAttribute('aria-selected', 'true');
+  expect(tab).not.toHaveAttribute('aria-pressed');
+  expect(within(sheet).getByRole('tabpanel', { name: 'Search' })).toBeInTheDocument();
+});

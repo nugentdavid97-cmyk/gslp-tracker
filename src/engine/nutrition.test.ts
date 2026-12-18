@@ -15,7 +15,7 @@ test('Mifflin-St Jeor BMR', () => {
 
 test('reference case targets', () => {
   expect(defaultProfile()).toMatchObject({ rateKgPerWeek: 0.5, proteinPerKg: 1.2 });
-  expect(targets(ref, 140, '2026-12-18')).toEqual({ bmr: 2423, maintenance: 3332, calories: 2780, protein: 170 });
+  expect(targets(ref, 140, '2026-12-18')).toEqual({ bmr: 2423, maintenance: 3332, calories: 2780, protein: 170, capped: false });
 });
 
 test('calories never go below BMR', () => {
@@ -52,7 +52,28 @@ test('rescaling an entry uses its own snapshot, not the food', async () => {
   const { rescaleEntry } = await import('./nutrition');
   const e = makeEntry(oats, { grams: 150 }, '2026-01-05', 'breakfast', 'e1', 'now');
   expect(rescaleEntry(e, { grams: 300 })).toMatchObject({ amount: { grams: 300 }, kcal: 360, protein: 12.8, carbs: 60, fat: null });
-  const q = { ...e, amount: { servings: 1 }, kcal: 500, protein: 30 };
+  const { per: _p, ...noPer } = e; // quick-add entries and pre-update entries have no per-unit values
+  const q = { ...noPer, amount: { servings: 1 }, kcal: 500, protein: 30 };
   expect(rescaleEntry(q, { servings: 0.5 })).toMatchObject({ kcal: 250, protein: 15 });
-  expect(rescaleEntry({ ...e, amount: { grams: 0 } }, { grams: 100 })).toMatchObject({ kcal: 180 }); // unchanged: no base to scale from
+  expect(rescaleEntry({ ...noPer, amount: { grams: 0 } }, { grams: 100 })).toMatchObject({ kcal: 180 }); // unchanged: no base to scale from
+  expect(rescaleEntry({ ...e, amount: { grams: 0 } }, { grams: 100 })).toMatchObject({ kcal: 120 }); // per-gram values still work
+});
+
+test('resizing a tiny entry stays accurate (rescales from unrounded values)', async () => {
+  const { rescaleEntry } = await import('./nutrition');
+  const chicken: Food = { id: 'c', name: 'Chicken', basis: 'per100g', kcal: 165, protein: 31, carbs: null, fat: 3.6, source: 'custom', updatedAt: 'x' };
+  const tiny = makeEntry(chicken, { grams: 1 }, '2026-01-05', 'lunch', 'e1', 'now');
+  expect(tiny).toMatchObject({ kcal: 2, protein: 0.3 });
+  expect(rescaleEntry(tiny, { grams: 200 })).toMatchObject({ kcal: 330, protein: 62, fat: 7.2 });
+  // and repeated edits don't drift
+  expect(rescaleEntry(rescaleEntry(tiny, { grams: 7 }), { grams: 200 })).toMatchObject({ kcal: 330, protein: 62 });
+});
+
+test('targets say when calories were capped at BMR', () => {
+  expect(targets(ref, 140, '2026-12-18')?.capped).toBe(false);
+  expect(targets({ ...ref, rateKgPerWeek: 5 }, 140, '2026-12-18')?.capped).toBe(true);
+  // A BMR just under a round ten (1784.96) still reports the cap
+  const small: Profile = { ...ref, sex: 'female', heightCm: 160, dob: '1990-01-01' };
+  const t = targets({ ...small, rateKgPerWeek: 5 }, 81.8, '2026-12-18');
+  expect(t?.capped).toBe(true);
 });

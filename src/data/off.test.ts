@@ -74,3 +74,8 @@ test('protein given only per serving is converted to per 100 g', () => {
   const p = { product_name: 'Bar', serving_quantity: 50, nutriments: { 'energy-kcal_100g': 400, proteins_serving: 10 } };
   expect(mapProduct('1', p, NOW)).toMatchObject({ basis: 'per100g', kcal: 400, protein: 20 });
 });
+
+test('search results with the same barcode appear once', async () => {
+  const f = vi.fn((_u: string) => json({ products: [{ code: '5000157024671', ...beans }, { code: '5000157024671', ...beans }] }));
+  expect(await searchFoods('beans', f)).toHaveLength(1);
+});

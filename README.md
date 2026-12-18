@@ -88,4 +88,4 @@ Push to the main branch and GitHub Actions rebuilds and redeploys automatically 
 
 ## Data format
 
-The export is JSON: `{ app: "gslp-tracker", schemaVersion: 2, exportedAt, settings, sessions, overrides, profile, weights, foods, diary, savedMeals }`. Every logged set is in `sessions[].entries[].sets[]`; every food entry (with its nutrition) is in `diary[]`. Older `schemaVersion: 1` backups still import.
+The export is JSON: `{ app: "gslp-tracker", schemaVersion: 2, exportedAt, settings, sessions, overrides, profile, weights, foods, diary, savedMeals }`. Every logged set is in `sessions[].entries[].sets[]`; every food entry (with its nutrition) is in `diary[]`. Older `schemaVersion: 1` backups still import; they restore your workouts and settings and leave your food diary, weigh-ins and profile as they are.

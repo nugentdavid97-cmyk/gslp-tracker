@@ -38,13 +38,21 @@ export function makeFoodTabs(deps: LookupDeps = {}): ExtraTab[] {
 function SearchTab({ fetchFn, onPick }: { fetchFn: (u: string) => Promise<Response>; onPick: (f: Food) => void }) {
   const [q, setQ] = useState('');
   const [state, setState] = useState<'idle' | 'busy' | 'offline' | Food[]>('idle');
+  const [saveError, setSaveError] = useState(false);
   const run = async (e: FormEvent) => {
     e.preventDefault();
     if (!q.trim()) return;
     setState('busy');
     setState(await searchFoods(q, fetchFn));
   };
-  const pick = async (f: Food) => { await putFood(db, f); onPick(f); };
+  const pick = async (f: Food) => {
+    try {
+      await putFood(db, f);
+      onPick(f);
+    } catch {
+      setSaveError(true);
+    }
+  };
   return (
     <div className="stack">
       <form onSubmit={run} className="stack">
@@ -52,6 +60,7 @@ function SearchTab({ fetchFn, onPick }: { fetchFn: (u: string) => Promise<Respon
         <button type="submit" className="btn" disabled={!q.trim() || state === 'busy'}>{state === 'busy' ? 'Searching…' : 'Search'}</button>
       </form>
       <p className="muted small">Searches Open Food Facts. Only your search words are sent.</p>
+      {saveError && <p className="error">Couldn&apos;t save that food on this phone. Try again, or use Quick add.</p>}
       {state === 'offline' && <p className="error">Can&apos;t search without a connection. Try My foods or Quick add.</p>}
       {Array.isArray(state) && !state.length && <p className="muted">No matches. Try fewer words, or create it under My foods.</p>}
       {Array.isArray(state) && <div className="list">{state.map((f) => <FoodRow key={f.id} food={f} onPick={pick} />)}</div>}
@@ -59,7 +68,7 @@ function SearchTab({ fetchFn, onPick }: { fetchFn: (u: string) => Promise<Respon
   );
 }
 
-type ScanState = { kind: 'scanning' } | { kind: 'looking'; code: string } | { kind: 'offline'; code: string } | { kind: 'camera'; message: string };
+type ScanState = { kind: 'scanning' } | { kind: 'failed' } | { kind: 'looking'; code: string } | { kind: 'offline'; code: string } | { kind: 'camera'; message: string };
 
 function ScanTab({ fetchFn, detector, getUserMedia, failMs, onPick, onNew }: {
   fetchFn: (u: string) => Promise<Response>; detector: Detector; getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream>; failMs: number;
@@ -69,19 +78,31 @@ function ScanTab({ fetchFn, detector, getUserMedia, failMs, onPick, onNew }: {
 
   const found = async (code: string) => {
     setState({ kind: 'looking', code });
-    const local = await findFoodByBarcode(db, code);
-    if (local) return onPick(local);
-    const r = await lookupBarcode(code, fetchFn);
-    if (r === 'offline') return setState({ kind: 'offline', code });
-    if (r === null) return onNew(code);
-    await putFood(db, r);
-    onPick(r);
+    try {
+      const local = await findFoodByBarcode(db, code);
+      if (local) return onPick(local);
+      const r = await lookupBarcode(code, fetchFn);
+      if (r === 'offline') return setState({ kind: 'offline', code });
+      if (r === null) return onNew(code);
+      await putFood(db, r);
+      onPick(r);
+    } catch {
+      setState({ kind: 'failed' });
+    }
   };
 
   if (state.kind === 'scanning') {
     return <Scanner detector={detector} getUserMedia={getUserMedia} failMs={failMs} onCode={found} onError={(message) => setState({ kind: 'camera', message })} />;
   }
   if (state.kind === 'looking') return <p className="muted">Looking up {state.code}…</p>;
+  if (state.kind === 'failed') {
+    return (
+      <div className="stack">
+        <p className="error">Couldn&apos;t save that food on this phone.</p>
+        <button type="button" className="btn" onClick={() => setState({ kind: 'scanning' })}>Scan again</button>
+      </div>
+    );
+  }
   if (state.kind === 'offline') {
     return (
       <div className="stack">

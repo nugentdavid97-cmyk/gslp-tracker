@@ -34,18 +34,20 @@ export const KCAL_PER_KG = 7700;
 const round10 = (n: number) => Math.round(n / 10) * 10;
 const round5 = (n: number) => Math.round(n / 5) * 5;
 
-export interface Targets { bmr: number; maintenance: number; calories: number; protein: number }
+export interface Targets { bmr: number; maintenance: number; calories: number; protein: number; capped: boolean }
 
 export function targets(p: Profile, trendKg: number | null, today: string): Targets | null {
   if (!p.sex || !p.dob || !p.heightCm || !p.activity || trendKg === null) return null;
   const b = bmr({ sex: p.sex, kg: trendKg, cm: p.heightCm, age: ageOn(p.dob, today) });
   const maintenance = b * ACTIVITY[p.activity].factor;
   const deficit = (p.rateKgPerWeek * KCAL_PER_KG) / 7;
+  const capped = maintenance - deficit < b;
   return {
     bmr: Math.round(b),
     maintenance: Math.round(maintenance),
-    calories: Math.max(round10(maintenance - deficit), round10(b)),
+    calories: capped ? round10(b) : round10(maintenance - deficit),
     protein: round5(p.proteinPerKg * trendKg),
+    capped,
   };
 }
 
@@ -77,7 +79,11 @@ export interface Amount { grams?: number; servings?: number }
 
 export interface Nutrition { kcal: number; protein: number; carbs: number | null; fat: number | null }
 
+/** Unrounded nutrition per gram or per serving (matching the entry's amount), so resizing stays exact. */
+export interface PerUnit { kcal: number; protein: number; carbs: number | null; fat: number | null }
+
 export interface DiaryEntry extends Nutrition {
+  per?: PerUnit;
   id: string;
   date: string;
   meal: Meal;
@@ -112,10 +118,18 @@ export function entryNutrition(food: Food, amount: Amount): Nutrition {
   };
 }
 
+function perUnit(food: Food, amount: Amount): PerUnit | undefined {
+  const qty = amount.grams ?? amount.servings;
+  if (!qty) return undefined;
+  const f = factor(food, amount) / qty;
+  return { kcal: food.kcal * f, protein: food.protein * f, carbs: food.carbs === null ? null : food.carbs * f, fat: food.fat === null ? null : food.fat * f };
+}
+
 export function makeEntry(food: Food, amount: Amount, date: string, meal: Meal, id: string, now: string): DiaryEntry {
+  const per = perUnit(food, amount);
   return {
     id, date, meal, name: food.name, ...(food.brand ? { brand: food.brand } : {}), foodId: food.id,
-    amount, ...entryNutrition(food, amount), createdAt: now,
+    amount, ...entryNutrition(food, amount), ...(per ? { per } : {}), createdAt: now,
   };
 }
 
@@ -139,7 +153,16 @@ export function rescaleEntry(e: DiaryEntry, amount: Amount): DiaryEntry {
   const byGrams = e.amount.grams !== undefined;
   const old = byGrams ? e.amount.grams : e.amount.servings;
   const next = byGrams ? amount.grams : amount.servings;
-  if (!old || next === undefined) return e;
+  if (next === undefined) return e;
+  if (e.per) {
+    const p = e.per;
+    return {
+      ...e, amount,
+      kcal: Math.round(p.kcal * next), protein: r1(p.protein * next),
+      carbs: p.carbs === null ? null : r1(p.carbs * next), fat: p.fat === null ? null : r1(p.fat * next),
+    };
+  }
+  if (!old) return e;
   const f = next / old;
   return {
     ...e, amount,

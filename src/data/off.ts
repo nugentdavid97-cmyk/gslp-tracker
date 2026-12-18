@@ -88,7 +88,8 @@ export async function searchFoods(q: string, fetchFn: FetchFn = (u) => fetch(u))
     const body = (await res.json()) as { products?: { code?: unknown }[] };
     return (body.products ?? [])
       .map((p) => (typeof p.code === 'string' && p.code ? mapProduct(p.code, p) : null))
-      .filter((f): f is Food => f !== null);
+      .filter((f): f is Food => f !== null)
+      .filter((f, i, all) => all.findIndex((g) => g.id === f.id) === i);
   } catch {
     return 'offline';
   }

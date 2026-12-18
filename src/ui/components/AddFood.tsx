@@ -53,11 +53,11 @@ export default function AddFood({ date, meal, onClose, extraTabs = [] }: { date:
       {!picked && !creating && (
         <div className="chip-scroll" role="tablist" aria-label="Add from">
           {tabs.map((t) => (
-            <button key={t.id} type="button" role="tab" className="chip-btn" aria-selected={tab === t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
+            <button key={t.id} id={`addtab-${t.id}`} type="button" role="tab" className="chip-btn" aria-selected={tab === t.id} aria-controls="addtab-panel" onClick={() => setTab(t.id)}>{t.label}</button>
           ))}
         </div>
       )}
-      <div role="tabpanel">{body}</div>
+      <div role="tabpanel" id="addtab-panel" aria-labelledby={picked || creating ? undefined : `addtab-${tab}`}>{body}</div>
     </Sheet>
   );
 }

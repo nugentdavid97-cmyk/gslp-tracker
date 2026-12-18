@@ -117,15 +117,17 @@ test('a v2 backup restores bodyweight, food and profile too', async () => {
   expect(await other.savedMeals.count()).toBe(1);
 });
 
-test('an old v1 backup still imports and clears the food data', async () => {
+test('an old v1 backup restores workouts and keeps your food, weigh-ins and profile', async () => {
   await saveSettings(db, defaultSettings());
+  await saveProfile(db, profile);
   await logWeight(db, '2026-01-05', 140);
   await addEntries(db, [entry('e1')]);
   const v1File = { app: 'gslp-tracker', schemaVersion: 1, exportedAt: '2026-01-01T00:00:00.000Z', settings: defaultSettings(), sessions: [session], overrides: [] };
   await importData(db, JSON.stringify(v1File));
   expect(await db.sessions.toArray()).toEqual([session]);
-  expect(await db.weights.count()).toBe(0);
-  expect(await db.diary.count()).toBe(0);
+  expect(await db.weights.count()).toBe(1);
+  expect(await db.diary.count()).toBe(1);
+  expect((await getMeta(db))?.profile).toEqual(profile);
 });
 
 test('a v2 backup with a broken diary entry is refused and nothing changes', async () => {

@@ -54,8 +54,12 @@ export async function importData(db: GslpDb, text: string): Promise<void> {
   const data = parsed.data;
   const tables = [db.meta, db.sessions, db.overrides, db.weights, db.foods, db.diary, db.savedMeals];
   await db.transaction('rw', tables, async () => {
-    await Promise.all(tables.map((tb) => tb.clear()));
+    // An old (v1) backup has no food or bodyweight data: keep what's on the phone rather than wiping it.
+    const keepProfile = data.schemaVersion === 1 ? (await getMeta(db))?.profile : undefined;
+    const toClear = data.schemaVersion === 2 ? tables : [db.meta, db.sessions, db.overrides];
+    await Promise.all(toClear.map((tb) => tb.clear()));
     await db.meta.put({
+      ...(keepProfile ? { profile: keepProfile } : {}),
       id: 'meta', settings: data.settings as Settings, lastExportAt: data.exportedAt,
       finishedAtLastExport: data.sessions.filter((s) => s.status === 'finished').length,
       ...(data.schemaVersion === 2 && data.profile ? { profile: data.profile as Profile } : {}),

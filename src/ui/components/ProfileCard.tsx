@@ -72,7 +72,7 @@ export default function ProfileCard({ profile, trendKg, today }: { profile: Prof
             <>
               <div style={{ fontWeight: 700, fontSize: 18 }} className="num">{fmtInt(t.calories)} kcal · {t.protein} g protein</div>
               <div className="muted small num">BMR {fmtInt(t.bmr)} kcal · Maintenance {fmtInt(t.maintenance)} kcal</div>
-              {t.calories === Math.round(t.bmr / 10) * 10 && draft.rateKgPerWeek > 0 && (
+              {t.capped && (
                 <div className="muted small">Capped at your BMR — a slower loss rate is safer.</div>
               )}
               <div className="muted small">Estimate from the Mifflin-St Jeor formula — not medical advice.</div>
