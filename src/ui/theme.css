@@ -139,3 +139,15 @@ details.section > .body { padding: 0 16px 16px; display: flex; flex-direction: c
 
 /* History */
 .hist-item { text-decoration: none; color: inherit; }
+
+/* Charts */
+.chart { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .axis { font-size: 10px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart .end-label { font-size: 12px; font-weight: 700; fill: var(--text); font-variant-numeric: tabular-nums; }
+.chart-caption { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; min-height: 18px; }
+.chart-empty { padding: 24px 0; text-align: center; }
+.chart-data summary { font-size: 13px; color: var(--muted); min-height: 32px; display: flex; align-items: center; }
+.chart-data table, table.pr-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.chart-data th, .chart-data td, table.pr-table th, table.pr-table td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.chart-data th, table.pr-table th { color: var(--muted); font-weight: 600; font-size: 12px; }
