@@ -49,3 +49,13 @@ test('microloading', () => {
   expect(applyPreset(m, 'standard').exercises.ohp).toMatchObject({ incrementKg: 2.5, sessionsPerIncrease: 2 });
   expect(withHalf.exercises.ohp.incrementKg).toBe(2.5); // not mutated
 });
+
+test('currentPreset recognises standard, micro and custom', async () => {
+  const { currentPreset } = await import('./programme');
+  const s = defaultSettings();
+  expect(currentPreset(s)).toBe('standard');
+  const bar = s.equipment.barbell as BarbellEquipment;
+  const m = applyPreset({ ...s, equipment: { ...s.equipment, barbell: { ...bar, plates: [...bar.plates, { kg: 0.5, pairs: 1 }] } } }, 'micro');
+  expect(currentPreset(m)).toBe('micro');
+  expect(currentPreset({ ...s, exercises: { ...s.exercises, bench: { ...s.exercises.bench, incrementKg: 5 } } })).toBe('custom');
+});

@@ -122,3 +122,15 @@ export function applyPreset(s: Settings, preset: 'standard' | 'micro'): Settings
   return { ...s, exercises };
 }
 
+
+/** Which preset the settings currently match, if any. */
+export function currentPreset(s: Settings): 'standard' | 'micro' | 'custom' {
+  const ids: ExerciseId[] = [...UPPER, ...LOWER, 'pulldown'];
+  for (const p of ['standard', 'micro'] as const) {
+    let applied: Settings;
+    try { applied = applyPreset(s, p); } catch { continue; }
+    if (ids.every((id) => s.exercises[id].incrementKg === applied.exercises[id].incrementKg
+      && s.exercises[id].sessionsPerIncrease === applied.exercises[id].sessionsPerIncrease)) return p;
+  }
+  return 'custom';
+}
