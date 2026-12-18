@@ -95,7 +95,7 @@ test('a saved meal adds its items with their snapshots, even after the food chan
   expect(added[0]).toMatchObject({ meal: 'dinner', kcal: 300, name: 'Oats' });
 });
 
-test('a v2 backup restores bodyweight, food and profile too', async () => {
+test('a backup restores bodyweight, food and profile too', async () => {
   await saveSettings(db, defaultSettings());
   await saveProfile(db, profile);
   await putSession(db, session);
@@ -105,7 +105,7 @@ test('a v2 backup restores bodyweight, food and profile too', async () => {
   const { id: _id, date: _d, meal: _m, createdAt: _c, ...item } = entry('e1');
   await putSavedMeal(db, { id: 'm1', name: 'Usual', items: [item] });
   const { text } = await buildExport(db);
-  expect(JSON.parse(text).schemaVersion).toBe(2);
+  expect(JSON.parse(text).schemaVersion).toBe(3);
 
   const other = createDb(crypto.randomUUID());
   await importData(other, text);

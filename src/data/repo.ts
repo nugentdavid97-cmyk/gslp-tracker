@@ -1,6 +1,6 @@
-import type { DiaryEntry, ExerciseLog, Food, Meal, Override, Profile, SavedMeal, Session, Settings } from '../engine';
+import { defaultPlan, type DiaryEntry, type ExerciseLog, type Food, type Meal, type Override, type PlanConfig, type Profile, type SavedMeal, type Session, type Settings, type WeighIn } from '../engine';
 import type { GslpDb, Meta } from './db';
-import { FoodSchema, DiaryEntrySchema, ProfileSchema, SavedMealSchema, SettingsSchema, WeighInSchema } from './schema';
+import { FoodSchema, DiaryEntrySchema, PlanSchema, ProfileSchema, SavedMealSchema, SettingsSchema, WeighInSchema } from './schema';
 
 export class SettingsError extends Error {
   constructor(message: string) { super(message); this.name = 'SettingsError'; }
@@ -115,5 +115,33 @@ export async function copyMeal(db: GslpDb, fromDate: string, meal: Meal, toDate:
   await db.transaction('rw', db.diary, async () => {
     const src = (await db.diary.where('date').equals(fromDate).toArray()).filter((e) => e.meal === meal);
     await db.diary.bulkPut(src.map((e) => ({ ...e, id: newId(), date: toDate, createdAt: now })));
+  });
+}
+
+export async function getPlan(db: GslpDb): Promise<PlanConfig> {
+  return (await getMeta(db))?.plan ?? defaultPlan();
+}
+
+export async function savePlan(db: GslpDb, plan: PlanConfig): Promise<void> {
+  check(PlanSchema, plan, 'plan');
+  await db.transaction('rw', db.meta, async () => {
+    const meta = await getMeta(db);
+    if (!meta) throw new DataError('Finish setting up first.');
+    await db.meta.put({ ...meta, plan });
+  });
+}
+
+export interface SetupData { settings: Settings; plan: PlanConfig; profile: Profile; weighIn: WeighIn }
+
+/** Save everything the setup flow collected, all or nothing. */
+export async function completeSetup(db: GslpDb, d: SetupData): Promise<void> {
+  check(SettingsSchema, d.settings, 'settings');
+  check(PlanSchema, d.plan, 'plan');
+  check(ProfileSchema, d.profile, 'profile');
+  check(WeighInSchema, d.weighIn, 'weight');
+  await db.transaction('rw', db.meta, db.weights, async () => {
+    const meta = await getMeta(db);
+    await db.meta.put({ ...(meta ?? { lastExportAt: null, finishedAtLastExport: 0 }), id: 'meta', settings: d.settings, plan: d.plan, profile: d.profile });
+    await db.weights.put(d.weighIn);
   });
 }

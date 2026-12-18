@@ -21,16 +21,37 @@ export const SettingsSchema = z.object({
   exercises: z.record(exerciseId, exerciseSettings),
 });
 
-const session = z.object({
-  id: z.string().min(1),
+const sets = z.array(z.object({
+  targetReps: z.number().int().positive(), reps: z.number().int().nonnegative().nullable(), amrap: z.boolean(), weightKg: kg.optional(),
+}));
+const sessionBase = { id: z.string().min(1), startedAt: z.string(), finishedAt: z.string().nullable(), status: z.enum(['in_progress', 'finished']) };
+const gslpSession = z.object({
+  ...sessionBase,
+  kind: z.undefined().optional(),
   templateId: z.enum(['A1', 'B1', 'A2', 'B2']),
   slot: z.number().int().min(0).max(5),
-  startedAt: z.string(),
-  finishedAt: z.string().nullable(),
-  status: z.enum(['in_progress', 'finished']),
-  entries: z.array(z.object({
-    exerciseId, weightKg: kg,
-    sets: z.array(z.object({ targetReps: z.number().int().positive(), reps: z.number().int().nonnegative().nullable(), amrap: z.boolean() })),
+  entries: z.array(z.object({ exerciseId, weightKg: kg, sets })),
+});
+const liftId = z.string().min(1).max(60);
+const customSession = z.object({
+  ...sessionBase,
+  kind: z.literal('custom'),
+  workoutId: z.string().min(1),
+  workoutName: z.string(),
+  entries: z.array(z.object({ exerciseId: liftId, weightKg: kg, sets })),
+});
+const session = z.union([customSession, gslpSession]);
+
+const liftEquipment = z.enum(['barbell', 'dumbbells', 'machine', 'bodyweight']);
+const label = z.string().trim().min(1).max(40);
+export const PlanSchema = z.object({
+  mode: z.enum(['gslp', 'custom']),
+  exercises: z.array(z.object({ id: liftId, name: label, equipment: liftEquipment })),
+  workouts: z.array(z.object({
+    id: z.string().min(1), name: label,
+    items: z.array(z.object({
+      exerciseId: liftId, sets: z.number().int().min(1).max(10), reps: z.number().int().min(1).max(50), restSec: z.number().int().min(0).max(600),
+    })),
   })),
 });
 
@@ -43,6 +64,9 @@ const maybe = grams.nullable();
 export const WeighInSchema = z.object({ date: day, kg: z.number().finite().min(20).max(400) });
 
 export const ProfileSchema = z.object({
+  name: z.string().trim().min(1).max(30).optional(),
+  theme: z.enum(['red', 'orange', 'green', 'teal', 'blue', 'purple']).optional(),
+  bodyweightUnit: z.enum(['kg', 'st']).optional(),
   sex: z.enum(['male', 'female']).optional(),
   dob: day.optional(),
   heightCm: z.number().finite().min(100).max(250).optional(),
@@ -72,9 +96,11 @@ export const SavedMealSchema = z.object({ id: z.string().min(1), name: z.string(
 
 const common = { app: z.literal('gslp-tracker'), exportedAt: z.string(), settings: SettingsSchema, sessions: z.array(session), overrides: z.array(override) };
 const BackupV1 = z.object({ ...common, schemaVersion: z.literal(1) });
-const BackupV2 = z.object({
-  ...common, schemaVersion: z.literal(2), profile: ProfileSchema.optional(),
+const nutrition = {
+  profile: ProfileSchema.optional(),
   weights: z.array(WeighInSchema), foods: z.array(FoodSchema), diary: z.array(DiaryEntrySchema), savedMeals: z.array(SavedMealSchema),
-});
-export const BackupSchema = z.discriminatedUnion('schemaVersion', [BackupV1, BackupV2]);
+};
+const BackupV2 = z.object({ ...common, ...nutrition, schemaVersion: z.literal(2) });
+const BackupV3 = z.object({ ...common, ...nutrition, schemaVersion: z.literal(3), plan: PlanSchema });
+export const BackupSchema = z.discriminatedUnion('schemaVersion', [BackupV1, BackupV2, BackupV3]);
 export type BackupFile = z.infer<typeof BackupSchema>;

@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { DiaryEntry, Food, Override, Profile, SavedMeal, Session, Settings, WeighIn } from '../engine';
+import type { DiaryEntry, Food, Override, PlanConfig, Profile, SavedMeal, Session, Settings, WeighIn } from '../engine';
 
 export interface Meta {
   id: 'meta';
@@ -7,6 +7,7 @@ export interface Meta {
   lastExportAt: string | null;
   finishedAtLastExport: number;
   profile?: Profile;
+  plan?: PlanConfig;
 }
 
 export class GslpDb extends Dexie {

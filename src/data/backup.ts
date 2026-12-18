@@ -1,4 +1,4 @@
-import type { DiaryEntry, Food, Profile, SavedMeal, Settings } from '../engine';
+import { defaultPlan, type DiaryEntry, type Food, type PlanConfig, type Profile, type SavedMeal, type Session, type Settings } from '../engine';
 import type { GslpDb } from './db';
 import { getMeta } from './repo';
 import { BackupSchema, type BackupFile } from './schema';
@@ -26,7 +26,7 @@ export async function buildExport(db: GslpDb): Promise<BuiltExport> {
     db.weights.orderBy('date').toArray(), db.foods.toArray(), db.diary.orderBy('date').toArray(), db.savedMeals.toArray(),
   ]);
   const file = {
-    app: 'gslp-tracker', schemaVersion: 2, exportedAt, settings: meta.settings, sessions, overrides,
+    app: 'gslp-tracker', schemaVersion: 3, exportedAt, settings: meta.settings, sessions, overrides, plan: meta.plan ?? defaultPlan(),
     ...(meta.profile ? { profile: meta.profile } : {}), weights, foods, diary, savedMeals,
   };
   const check = BackupSchema.safeParse(file);
@@ -56,17 +56,18 @@ export async function importData(db: GslpDb, text: string): Promise<void> {
   await db.transaction('rw', tables, async () => {
     // An old (v1) backup has no food or bodyweight data: keep what's on the phone rather than wiping it.
     const keepProfile = data.schemaVersion === 1 ? (await getMeta(db))?.profile : undefined;
-    const toClear = data.schemaVersion === 2 ? tables : [db.meta, db.sessions, db.overrides];
+    const toClear = data.schemaVersion === 1 ? [db.meta, db.sessions, db.overrides] : tables;
     await Promise.all(toClear.map((tb) => tb.clear()));
     await db.meta.put({
       ...(keepProfile ? { profile: keepProfile } : {}),
       id: 'meta', settings: data.settings as Settings, lastExportAt: data.exportedAt,
       finishedAtLastExport: data.sessions.filter((s) => s.status === 'finished').length,
-      ...(data.schemaVersion === 2 && data.profile ? { profile: data.profile as Profile } : {}),
+      ...(data.schemaVersion !== 1 && data.profile ? { profile: data.profile as Profile } : {}),
+      plan: data.schemaVersion === 3 ? (data.plan as PlanConfig) : defaultPlan(),
     });
-    await db.sessions.bulkPut(data.sessions);
+    await db.sessions.bulkPut(data.sessions as Session[]);
     await db.overrides.bulkPut(data.overrides);
-    if (data.schemaVersion === 2) {
+    if (data.schemaVersion !== 1) {
       await db.weights.bulkPut(data.weights);
       await db.foods.bulkPut(data.foods as Food[]);
       await db.diary.bulkPut(data.diary as DiaryEntry[]);

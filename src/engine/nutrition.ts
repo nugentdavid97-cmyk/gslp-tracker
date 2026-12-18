@@ -8,7 +8,13 @@ export const ACTIVITY: Record<Activity, { label: string; hint: string; factor: n
   very: { label: 'Very active', hint: 'Physical job plus hard training most days', factor: 1.725 },
 };
 
+export const THEME_IDS = ['red', 'orange', 'green', 'teal', 'blue', 'purple'] as const;
+export type ThemeId = (typeof THEME_IDS)[number];
+
 export interface Profile {
+  name?: string;
+  theme?: ThemeId;
+  bodyweightUnit?: 'kg' | 'st';
   sex?: Sex;
   dob?: string;
   heightCm?: number;
