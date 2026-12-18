@@ -6,11 +6,13 @@ import type { Food } from '../../engine';
 import { FoodRow, type ExtraTab } from './AddFood';
 import TextField from './TextField';
 
-export interface Detector { detect: (source: HTMLVideoElement) => Promise<string[]> }
+export interface Detector { detect: (source: HTMLVideoElement) => Promise<string[]>; reset?: () => void }
 export interface LookupDeps {
   fetchFn?: (url: string) => Promise<Response>;
   detector?: Detector;
   getUserMedia?: (c: MediaStreamConstraints) => Promise<MediaStream>;
+  /** Give up and explain if every read keeps failing for this long (the engine didn't load). */
+  scanFailMs?: number;
 }
 
 const realCamera = (c: MediaStreamConstraints) => {
@@ -24,9 +26,11 @@ export function makeFoodTabs(deps: LookupDeps = {}): ExtraTab[] {
   const getUserMedia = deps.getUserMedia ?? realCamera;
   const detector: Detector = deps.detector ?? {
     detect: async (v) => (await import('../scanDetector')).zxingDetector.detect(v),
+    reset: () => { void import('../scanDetector').then((m) => m.zxingDetector.reset?.()); },
   };
+  const scanFailMs = deps.scanFailMs ?? 8000;
   return [
-    { id: 'scan', label: 'Scan', render: (pick, newFood) => <ScanTab fetchFn={fetchFn} detector={detector} getUserMedia={getUserMedia} onPick={pick} onNew={newFood} /> },
+    { id: 'scan', label: 'Scan', render: (pick, newFood) => <ScanTab fetchFn={fetchFn} detector={detector} getUserMedia={getUserMedia} failMs={scanFailMs} onPick={pick} onNew={newFood} /> },
     { id: 'search', label: 'Search', render: (pick) => <SearchTab fetchFn={fetchFn} onPick={pick} /> },
   ];
 }
@@ -57,8 +61,8 @@ function SearchTab({ fetchFn, onPick }: { fetchFn: (u: string) => Promise<Respon
 
 type ScanState = { kind: 'scanning' } | { kind: 'looking'; code: string } | { kind: 'offline'; code: string } | { kind: 'camera'; message: string };
 
-function ScanTab({ fetchFn, detector, getUserMedia, onPick, onNew }: {
-  fetchFn: (u: string) => Promise<Response>; detector: Detector; getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream>;
+function ScanTab({ fetchFn, detector, getUserMedia, failMs, onPick, onNew }: {
+  fetchFn: (u: string) => Promise<Response>; detector: Detector; getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream>; failMs: number;
   onPick: (f: Food) => void; onNew: (barcode?: string) => void;
 }) {
   const [state, setState] = useState<ScanState>({ kind: 'scanning' });
@@ -75,7 +79,7 @@ function ScanTab({ fetchFn, detector, getUserMedia, onPick, onNew }: {
   };
 
   if (state.kind === 'scanning') {
-    return <Scanner detector={detector} getUserMedia={getUserMedia} onCode={found} onError={(message) => setState({ kind: 'camera', message })} />;
+    return <Scanner detector={detector} getUserMedia={getUserMedia} failMs={failMs} onCode={found} onError={(message) => setState({ kind: 'camera', message })} />;
   }
   if (state.kind === 'looking') return <p className="muted">Looking up {state.code}…</p>;
   if (state.kind === 'offline') {
@@ -95,8 +99,8 @@ function ScanTab({ fetchFn, detector, getUserMedia, onPick, onNew }: {
   );
 }
 
-function Scanner({ detector, getUserMedia, onCode, onError }: {
-  detector: Detector; getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream>;
+function Scanner({ detector, getUserMedia, failMs, onCode, onError }: {
+  detector: Detector; getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream>; failMs: number;
   onCode: (code: string) => void; onError: (message: string) => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -113,10 +117,22 @@ function Scanner({ detector, getUserMedia, onCode, onError }: {
       clearTimeout(timer);
       stream?.getTracks().forEach((t) => t.stop());
     };
+    let lastOk = Date.now();
     const tick = async () => {
       if (stopped || !video.current) return;
       let codes: string[] = [];
-      try { codes = await detector.detect(video.current); } catch { /* frame not ready yet */ }
+      try {
+        codes = await detector.detect(video.current);
+        lastOk = Date.now();
+      } catch {
+        // A frame that isn't ready yet fails briefly; failing for failMs means the engine didn't load.
+        if (!stopped && Date.now() - lastOk > failMs) {
+          stop();
+          detector.reset?.();
+          cb.current.onError("The scanner couldn't start. Check you have signal and try again, or search for the food instead.");
+          return;
+        }
+      }
       if (stopped) return;
       if (codes[0]) { stop(); cb.current.onCode(codes[0]); return; }
       timer = setTimeout(tick, 200);
@@ -141,7 +157,7 @@ function Scanner({ detector, getUserMedia, onCode, onError }: {
       },
     );
     return stop;
-  }, [detector, getUserMedia]);
+  }, [detector, getUserMedia, failMs]);
 
   return (
     <div className="stack">

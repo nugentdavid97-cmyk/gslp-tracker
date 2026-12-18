@@ -4,6 +4,7 @@ const seen: { locateFile?: (path: string, prefix: string) => string; formats?: s
 vi.mock('zxing-wasm/reader/zxing_reader.wasm?url', () => ({ default: '/gslp-tracker/assets/zxing_reader-abc.wasm' }));
 vi.mock('barcode-detector/ponyfill', () => ({
   prepareZXingModule: (o: { overrides: { locateFile: (p: string, x: string) => string } }) => { seen.locateFile = o.overrides.locateFile; },
+  purgeZXingModule: () => {},
   BarcodeDetector: class {
     constructor(o: { formats: string[] }) { seen.formats = o.formats; }
     async detect() { return [{ rawValue: '5000157024671' }]; }

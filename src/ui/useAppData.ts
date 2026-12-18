@@ -5,7 +5,7 @@ import {
   dayTotals, defaultProfile, deriveState, latestTrendKg, nextSlot, targets, trendSeries,
   type DayTotals, type DiaryEntry, type Override, type Profile, type Session, type Settings, type Targets, type TrendPoint,
 } from '../engine';
-import { localDate } from './format';
+import { useToday } from './useToday';
 
 export interface AppData {
   ready: boolean;
@@ -26,7 +26,7 @@ export interface AppData {
 }
 
 export function useAppData(): AppData {
-  const today = localDate();
+  const today = useToday();
   const raw = useLiveQuery(async () => ({
     meta: await db.meta.get('meta'),
     sessions: await db.sessions.orderBy('startedAt').toArray(),

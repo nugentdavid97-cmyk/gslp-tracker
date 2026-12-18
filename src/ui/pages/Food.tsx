@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { db } from '../../data/db';
 import { copyMeal, deleteDiaryEntry, putDiaryEntry, putSavedMeal } from '../../data/repo';
@@ -10,6 +10,7 @@ import TextField, { parseNum } from '../components/TextField';
 import { Meter } from '../components/TodayCard';
 import { fmtDay, fmtInt, fmtKg, newId, shiftDate } from '../format';
 import { useAppData } from '../useAppData';
+import { useOnce } from '../useOnce';
 
 const amountText = (e: DiaryEntry) =>
   e.amount.grams !== undefined ? `${fmtKg(e.amount.grams)} g` : e.amount.servings === 1 ? '1 serving' : `${fmtKg(e.amount.servings ?? 0)} servings`;
@@ -17,6 +18,14 @@ const amountText = (e: DiaryEntry) =>
 export default function Food({ extraTabs = [] }: { extraTabs?: ExtraTab[] }) {
   const { ready, targets, today } = useAppData();
   const [date, setDate] = useState(today);
+  // If the app was left open past midnight and you were looking at "today", follow the new day.
+  const shownToday = useRef(today);
+  useEffect(() => {
+    const before = shownToday.current;
+    if (before === today) return;
+    shownToday.current = today;
+    setDate((d) => (d === before ? today : d));
+  }, [today]);
   const [adding, setAdding] = useState<Meal | null>(null);
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
   const [options, setOptions] = useState<Meal | null>(null);
@@ -117,6 +126,7 @@ function MealOptions({ date, meal, items, onClose }: { date: string; meal: Meal;
   const [name, setName] = useState('');
   const [to, setTo] = useState(shiftDate(date, 1));
   const [confirm, setConfirm] = useState(false);
+  const [busy, once] = useOnce();
   const now = () => new Date().toISOString();
 
   if (!items.length) {
@@ -127,18 +137,18 @@ function MealOptions({ date, meal, items, onClose }: { date: string; meal: Meal;
       <div className="stack">
         <h4>Save as a meal</h4>
         <TextField label="Meal name" value={name} onChange={setName} placeholder={`e.g. Usual ${label.toLowerCase()}`} />
-        <button type="button" className="btn" disabled={!name.trim()} onClick={async () => {
+        <button type="button" className="btn" disabled={!name.trim() || busy} onClick={once(async () => {
           await putSavedMeal(db, { id: newId(), name: name.trim(), items: items.map(({ id: _i, date: _d, meal: _m, createdAt: _c, ...rest }) => rest) });
           onClose();
-        }}>Save meal</button>
+        })}>Save meal</button>
 
         <h4>Copy</h4>
         <TextField label="Copy to" type="date" value={to} onChange={setTo} />
-        <button type="button" className="btn" disabled={!/^\d{4}-\d{2}-\d{2}$/.test(to)} onClick={async () => { await copyMeal(db, date, meal, to, newId, now()); onClose(); }}>Copy</button>
+        <button type="button" className="btn" disabled={!/^\d{4}-\d{2}-\d{2}$/.test(to) || busy} onClick={once(async () => { await copyMeal(db, date, meal, to, newId, now()); onClose(); })}>Copy</button>
 
         <h4>Clear</h4>
         {confirm
-          ? <button type="button" className="btn danger" onClick={async () => { await Promise.all(items.map((e) => deleteDiaryEntry(db, e.id))); onClose(); }}>Tap again to clear</button>
+          ? <button type="button" className="btn danger" disabled={busy} onClick={once(async () => { await Promise.all(items.map((e) => deleteDiaryEntry(db, e.id))); onClose(); })}>Tap again to clear</button>
           : <button type="button" className="btn" onClick={() => setConfirm(true)}>Clear {label}</button>}
       </div>
     </Sheet>

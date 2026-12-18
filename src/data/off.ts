@@ -26,7 +26,14 @@ export function mapProduct(code: string, p: unknown, now: string = new Date().to
   const per100 = kcal100 !== null;
   if (!per100 && kcalServ === null) return null;
   const sfx = per100 ? '_100g' : '_serving';
-  const macro = (k: string) => { const v = num(n[k + sfx]); return v === null ? null : r1(v); };
+  const servingQty = num(o.serving_quantity);
+  const macro = (k: string) => {
+    const v = num(n[k + sfx]);
+    if (v !== null) return r1(v);
+    // Some products list a macro only per serving; convert it when the serving weight is known.
+    const s = per100 && servingQty ? num(n[k + '_serving']) : null;
+    return s === null ? null : r1((s * 100) / (servingQty as number));
+  };
 
   const brand = typeof o.brands === 'string' ? o.brands.split(',')[0].trim() : '';
   const name = (typeof o.product_name === 'string' && o.product_name.trim()) || (brand ? `${brand} product` : 'Unnamed product');

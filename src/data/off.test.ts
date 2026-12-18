@@ -69,3 +69,8 @@ test('search uses the UK host, sends only the search words, and skips unusable p
   expect(await searchFoods('x', () => Promise.reject(new TypeError('offline')))).toBe('offline');
   expect(await searchFoods('   ', f)).toEqual([]);
 });
+
+test('protein given only per serving is converted to per 100 g', () => {
+  const p = { product_name: 'Bar', serving_quantity: 50, nutriments: { 'energy-kcal_100g': 400, proteins_serving: 10 } };
+  expect(mapProduct('1', p, NOW)).toMatchObject({ basis: 'per100g', kcal: 400, protein: 20 });
+});

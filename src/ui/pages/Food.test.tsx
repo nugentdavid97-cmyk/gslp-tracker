@@ -127,3 +127,37 @@ test('date arrows move between days and back to today', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Today' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
 });
+
+test('double-tapping add only logs the food once', async () => {
+  await putFood(db, { id: 'f1', name: 'Oats', basis: 'per100g', kcal: 375, protein: 12.5, carbs: null, fat: null, source: 'custom', updatedAt: 'x' });
+  await addEntries(db, [oatsEntry({ date: shiftDate(today, -1) })]);
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Add food to Lunch' }));
+  let sheet = screen.getByRole('dialog', { name: 'Add to Lunch' });
+  await userEvent.click(await within(sheet).findByRole('button', { name: /Oats/ }));
+  await userEvent.dblClick(within(sheet).getByRole('button', { name: 'Add to Lunch' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Add food to Dinner' }));
+  sheet = screen.getByRole('dialog', { name: 'Add to Dinner' });
+  await userEvent.click(within(sheet).getByRole('tab', { name: 'Quick add' }));
+  await userEvent.type(within(sheet).getByLabelText('Calories (kcal)'), '500');
+  await userEvent.dblClick(within(sheet).getByRole('button', { name: 'Add to Dinner' }));
+  await waitFor(async () => expect(await db.diary.where('date').equals(today).count()).toBe(2));
+  await new Promise((r) => setTimeout(r, 100));
+  expect(await db.diary.where('date').equals(today).count()).toBe(2);
+});
+
+test('double-tapping a saved meal or Copy only adds once', async () => {
+  const { id: _i, date: _d, meal: _m, createdAt: _c, ...item } = oatsEntry();
+  await db.savedMeals.put({ id: 'm1', name: 'Usual', items: [item] });
+  await addEntries(db, [oatsEntry()]);
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Add food to Lunch' }));
+  const sheet = screen.getByRole('dialog', { name: 'Add to Lunch' });
+  await userEvent.click(within(sheet).getByRole('tab', { name: 'Saved meals' }));
+  await userEvent.dblClick(await within(sheet).findByRole('button', { name: /^Usual/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Breakfast options' }));
+  await userEvent.dblClick(within(screen.getByRole('dialog', { name: 'Breakfast' })).getByRole('button', { name: 'Copy' }));
+  await new Promise((r) => setTimeout(r, 150));
+  expect(await db.diary.where('date').equals(today).count()).toBe(2);
+  expect(await db.diary.where('date').equals(tomorrow).count()).toBe(1);
+});

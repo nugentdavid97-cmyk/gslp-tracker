@@ -97,3 +97,13 @@ test('a refused camera explains how to allow it', async () => {
   const sheet = await open('Scan', { fetchFn: vi.fn(), detector: sees([]), getUserMedia });
   expect(await within(sheet).findByText(/allow camera/i)).toBeInTheDocument();
 });
+
+test('if the scanner engine cannot start, you are told and the camera stops', async () => {
+  const { getUserMedia, stop } = camera();
+  const reset = vi.fn();
+  const broken: Detector = { detect: vi.fn(async () => { throw new Error('wasm failed'); }), reset };
+  const sheet = await open('Scan', { fetchFn: vi.fn(), detector: broken, getUserMedia, scanFailMs: 300 });
+  expect(await within(sheet).findByText(/scanner couldn.t start/i, {}, { timeout: 3000 })).toBeInTheDocument();
+  expect(stop).toHaveBeenCalledTimes(2);
+  expect(reset).toHaveBeenCalled();
+});

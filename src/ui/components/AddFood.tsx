@@ -8,6 +8,7 @@ import AmountStep from './AmountStep';
 import FoodForm from './FoodForm';
 import Sheet from './Sheet';
 import TextField, { parseNum } from './TextField';
+import { useOnce } from '../useOnce';
 
 export type AddTab = 'recent' | 'mine' | 'meals' | 'quick' | 'search' | 'scan';
 const TABS: { id: AddTab; label: string }[] = [
@@ -25,11 +26,17 @@ export default function AddFood({ date, meal, onClose, extraTabs = [] }: { date:
   const [tab, setTab] = useState<AddTab>('recent');
   const [picked, setPicked] = useState<Food | null>(null);
   const [creating, setCreating] = useState<{ barcode?: string } | null>(null);
+  const [, once] = useOnce();
 
-  const add = async (food: Food, amount: Amount) => {
+  const add = once(async (food: Food, amount: Amount) => {
     await addEntries(db, [makeEntry(food, amount, date, meal, newId(), new Date().toISOString())]);
     onClose();
-  };
+  });
+  const addMeal = once(async (m: SavedMeal) => { await addSavedMeal(db, m, date, meal, newId, new Date().toISOString()); onClose(); });
+  const quick = once(async (name: string, kcal: number, protein: number) => {
+    await addEntries(db, [{ id: newId(), date, meal, name, amount: { servings: 1 }, kcal, protein, carbs: null, fat: null, createdAt: new Date().toISOString() }]);
+    onClose();
+  });
 
   const tabs = [TABS[0], ...extraTabs.map(({ id, label }) => ({ id, label })), ...TABS.slice(1)];
   let body: ReactNode;
@@ -37,11 +44,8 @@ export default function AddFood({ date, meal, onClose, extraTabs = [] }: { date:
   else if (creating) body = <FoodForm barcode={creating.barcode} onCancel={() => setCreating(null)} onSaved={(f) => { setCreating(null); setPicked(f); }} />;
   else if (tab === 'recent') body = <RecentFoods onPick={setPicked} />;
   else if (tab === 'mine') body = <MyFoods onPick={setPicked} onNew={() => setCreating({})} />;
-  else if (tab === 'meals') body = <SavedMeals onPick={async (m) => { await addSavedMeal(db, m, date, meal, newId, new Date().toISOString()); onClose(); }} />;
-  else if (tab === 'quick') body = <QuickAdd mealLabel={mealLabel} onAdd={async (name, kcal, protein) => {
-    await addEntries(db, [{ id: newId(), date, meal, name, amount: { servings: 1 }, kcal, protein, carbs: null, fat: null, createdAt: new Date().toISOString() }]);
-    onClose();
-  }} />;
+  else if (tab === 'meals') body = <SavedMeals onPick={addMeal} />;
+  else if (tab === 'quick') body = <QuickAdd mealLabel={mealLabel} onAdd={quick} />;
   else body = extraTabs.find((t) => t.id === tab)?.render(setPicked, (barcode) => setCreating({ barcode }));
 
   return (
