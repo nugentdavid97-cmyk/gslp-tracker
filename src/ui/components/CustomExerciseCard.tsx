@@ -13,10 +13,12 @@ interface Props {
   last: { kg: number; reps: number } | null;
   onChange: (update: (entry: ExerciseLog) => ExerciseLog) => void;
   onSetLogged?: () => void;
+  /** Editing a past workout: a weight change also corrects the sets already logged. */
+  applyToLogged?: boolean;
 }
 
 /** An own-plan exercise: you choose the weight (starting from last time) and it is stored with each set. */
-export default function CustomExerciseCard({ entry, plan, settings, last, onChange, onSetLogged }: Props) {
+export default function CustomExerciseCard({ entry, plan, settings, last, onChange, onSetLogged, applyToLogged = false }: Props) {
   const name = liftName(entry.exerciseId, plan);
   const eq = liftEquipment(entry.exerciseId, plan);
   const shown = (kg: number) => (kg > 0 || eq === 'bodyweight' ? String(kg) : '');
@@ -33,7 +35,13 @@ export default function CustomExerciseCard({ entry, plan, settings, last, onChan
   const allDone = entry.sets.every((s) => s.reps !== null);
   const bar = settings.equipment.barbell;
 
-  const setWeight = (kg: number) => { setHint(false); onChange((e) => ({ ...e, weightKg: kg })); };
+  const setWeight = (kg: number) => {
+    setHint(false);
+    onChange((e) => ({
+      ...e, weightKg: kg,
+      ...(applyToLogged ? { sets: e.sets.map((x) => (x.reps !== null ? { ...x, weightKg: kg } : x)) } : {}),
+    }));
+  };
   const step = (dir: 1 | -1) => {
     const cur = entry.weightKg;
     if (eq === 'barbell' && bar.kind === 'barbell' && dir === 1 && cur < bar.barKg) return setWeight(bar.barKg);
@@ -74,7 +82,8 @@ export default function CustomExerciseCard({ entry, plan, settings, last, onChan
       </div>
       {eq === 'bodyweight' && <p className="muted small">Added weight — 0 means bodyweight only.</p>}
       {eq === 'barbell' && bar.kind === 'barbell' && entry.weightKg >= bar.barKg && <PlateInfo eq={bar} kg={entry.weightKg} />}
-      {hint && <p className="error small">Enter a weight first.</p>}
+      {hint && <p className="error small" role="alert">Enter a weight first.</p>}
+      {applyToLogged && <p className="muted small">Changing the weight here updates every logged set.</p>}
       <div className="sets">
         {entry.sets.map((s, i) => (
           <button key={i} type="button" aria-label={`Set ${i + 1}`} aria-pressed={s.reps !== null}

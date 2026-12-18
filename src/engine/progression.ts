@@ -104,7 +104,7 @@ export function prescribe(s: Settings, state: ProgressState, slot: number, now: 
 
 export function lastPerformance(sessions: Session[], exerciseId: ExerciseId, excludeSessionId?: string): ExerciseLog | null {
   const candidates = sessions
-    .filter((x) => x.status === 'finished' && x.id !== excludeSessionId)
+    .filter((x) => isGslp(x) && x.status === 'finished' && x.id !== excludeSessionId)
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
   for (const x of candidates) {
     const log = x.entries.find((e) => e.exerciseId === exerciseId);

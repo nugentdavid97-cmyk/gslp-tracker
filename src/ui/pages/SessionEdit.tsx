@@ -54,7 +54,7 @@ export default function SessionEdit() {
             last={lastPerformance(before, gslpId(entry.exerciseId))} onChange={onChange} />
         ) : (
           <CustomExerciseCard key={`${entry.exerciseId}-${i}`} entry={entry} plan={plan} settings={settings}
-            last={lastLift(before, entry.exerciseId)} onChange={onChange} />
+            last={lastLift(before, entry.exerciseId)} onChange={onChange} applyToLogged />
         );
       })}
       <button type="button" className="btn primary big" disabled={!dirty} onClick={save}>Save changes</button>

@@ -86,3 +86,10 @@ test('PRs and weight history for own-plan lifts use the heaviest set logged', as
   expect(weightHistory(s, [], 'c-1')).toEqual([{ at: '2026-01-09T10:00:00.000Z', kg: 42.5, deload: false }]);
   expect(records(s, 'c-1').bestE1rm).toMatchObject({ kg: 51, setKg: 42.5, reps: 6 }); // 42.5 × 6 beats 40 × 8 (50.7)
 });
+
+test('GSLP "last time" ignores own-plan sessions', async () => {
+  const { lastPerformance } = await import('./progression');
+  const s: Session[] = [gslp('g', '05', 60, [5, 5, 7]), custom('c', 'w1', '09', [{ exerciseId: 'bench', weightKg: 62.5, sets: [{ targetReps: 8, reps: 8, amrap: false, weightKg: 60 }] }])];
+  expect(lastPerformance(s, 'bench')?.weightKg).toBe(60);
+  expect(lastPerformance(s, 'bench')?.sets.map((x) => x.reps)).toEqual([5, 5, 7]);
+});

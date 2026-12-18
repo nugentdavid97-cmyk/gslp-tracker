@@ -4,7 +4,11 @@ import { fmtDate, fmtKg } from '../format';
 import { useAppData } from '../useAppData';
 
 const repsText = (e: ExerciseLog) => e.sets.map((x) => x.reps ?? '–').join(', ');
-const topKg = (e: ExerciseLog) => Math.max(e.weightKg, ...e.sets.filter((x) => x.reps !== null).map((x) => x.weightKg ?? 0));
+/** Heaviest weight actually lifted (logged sets), not one selected and never used. */
+const topKg = (e: ExerciseLog) => {
+  const lifted = e.sets.filter((x) => x.reps !== null).map((x) => x.weightKg ?? e.weightKg);
+  return lifted.length ? Math.max(...lifted) : e.weightKg;
+};
 
 export default function History() {
   const { ready, sessions, derived, plan } = useAppData();

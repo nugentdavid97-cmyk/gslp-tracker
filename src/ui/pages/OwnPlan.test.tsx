@@ -104,3 +104,21 @@ test('History shows own-plan workouts by name and can open them', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'Edit workout' })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Bench press' })).toBeInTheDocument();
 });
+
+test('History shows the heaviest weight actually lifted, not one selected and never used', async () => {
+  await putSession(db, { ...pushDone, entries: [{ exerciseId: 'bench', weightKg: 62.5, sets: [{ targetReps: 8, reps: 8, amrap: false, weightKg: 60 }, { targetReps: 8, reps: null, amrap: false }] }] });
+  app('/history');
+  const item = await screen.findByRole('link', { name: /push/i });
+  expect(item).toHaveTextContent('60 × 8, –');
+});
+
+test('correcting the weight of a past own-plan workout updates its logged sets', async () => {
+  await putSession(db, { ...pushDone, entries: [{ exerciseId: 'bench', weightKg: 600, sets: [{ targetReps: 8, reps: 8, amrap: false, weightKg: 600 }, { targetReps: 8, reps: 8, amrap: false, weightKg: 600 }] }] });
+  app('/history/old');
+  const bench = await screen.findByRole('region', { name: 'Bench press' });
+  const box = within(bench).getByLabelText('Bench press weight (kg)');
+  await userEvent.clear(box);
+  await userEvent.type(box, '60');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(async () => expect((await db.sessions.get('old'))!.entries[0].sets.map((x) => x.weightKg)).toEqual([60, 60]));
+});
