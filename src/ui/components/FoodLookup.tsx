@@ -1,0 +1,155 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { db } from '../../data/db';
+import { lookupBarcode, searchFoods } from '../../data/off';
+import { findFoodByBarcode, putFood } from '../../data/repo';
+import type { Food } from '../../engine';
+import { FoodRow, type ExtraTab } from './AddFood';
+import TextField from './TextField';
+
+export interface Detector { detect: (source: HTMLVideoElement) => Promise<string[]> }
+export interface LookupDeps {
+  fetchFn?: (url: string) => Promise<Response>;
+  detector?: Detector;
+  getUserMedia?: (c: MediaStreamConstraints) => Promise<MediaStream>;
+}
+
+const realCamera = (c: MediaStreamConstraints) => {
+  if (!navigator.mediaDevices?.getUserMedia) return Promise.reject(new DOMException('No camera', 'NotFoundError'));
+  return navigator.mediaDevices.getUserMedia(c);
+};
+
+/** The Search and Scan tabs for the Add food sheet. Dependencies are injectable so tests never touch the network or a camera. */
+export function makeFoodTabs(deps: LookupDeps = {}): ExtraTab[] {
+  const fetchFn = deps.fetchFn ?? ((u: string) => fetch(u));
+  const getUserMedia = deps.getUserMedia ?? realCamera;
+  const detector: Detector = deps.detector ?? {
+    detect: async (v) => (await import('../scanDetector')).zxingDetector.detect(v),
+  };
+  return [
+    { id: 'search', label: 'Search', render: (pick) => <SearchTab fetchFn={fetchFn} onPick={pick} /> },
+    { id: 'scan', label: 'Scan', render: (pick, newFood) => <ScanTab fetchFn={fetchFn} detector={detector} getUserMedia={getUserMedia} onPick={pick} onNew={newFood} /> },
+  ];
+}
+
+function SearchTab({ fetchFn, onPick }: { fetchFn: (u: string) => Promise<Response>; onPick: (f: Food) => void }) {
+  const [q, setQ] = useState('');
+  const [state, setState] = useState<'idle' | 'busy' | 'offline' | Food[]>('idle');
+  const run = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!q.trim()) return;
+    setState('busy');
+    setState(await searchFoods(q, fetchFn));
+  };
+  const pick = async (f: Food) => { await putFood(db, f); onPick(f); };
+  return (
+    <div className="stack">
+      <form onSubmit={run} className="stack">
+        <TextField label="Search foods" type="search" value={q} onChange={setQ} placeholder="e.g. Heinz baked beans" autoFocus />
+        <button type="submit" className="btn" disabled={!q.trim() || state === 'busy'}>{state === 'busy' ? 'Searching…' : 'Search'}</button>
+      </form>
+      <p className="muted small">Searches Open Food Facts. Only your search words are sent.</p>
+      {state === 'offline' && <p className="error">Can&apos;t search without a connection. Try My foods or Quick add.</p>}
+      {Array.isArray(state) && !state.length && <p className="muted">No matches. Try fewer words, or create it under My foods.</p>}
+      {Array.isArray(state) && <div className="list">{state.map((f) => <FoodRow key={f.id} food={f} onPick={pick} />)}</div>}
+    </div>
+  );
+}
+
+type ScanState = { kind: 'scanning' } | { kind: 'looking'; code: string } | { kind: 'offline'; code: string } | { kind: 'camera'; message: string };
+
+function ScanTab({ fetchFn, detector, getUserMedia, onPick, onNew }: {
+  fetchFn: (u: string) => Promise<Response>; detector: Detector; getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream>;
+  onPick: (f: Food) => void; onNew: (barcode?: string) => void;
+}) {
+  const [state, setState] = useState<ScanState>({ kind: 'scanning' });
+
+  const found = async (code: string) => {
+    setState({ kind: 'looking', code });
+    const local = await findFoodByBarcode(db, code);
+    if (local) return onPick(local);
+    const r = await lookupBarcode(code, fetchFn);
+    if (r === 'offline') return setState({ kind: 'offline', code });
+    if (r === null) return onNew(code);
+    await putFood(db, r);
+    onPick(r);
+  };
+
+  if (state.kind === 'scanning') {
+    return <Scanner detector={detector} getUserMedia={getUserMedia} onCode={found} onError={(message) => setState({ kind: 'camera', message })} />;
+  }
+  if (state.kind === 'looking') return <p className="muted">Looking up {state.code}…</p>;
+  if (state.kind === 'offline') {
+    return (
+      <div className="stack">
+        <p>Can&apos;t look this up offline — add it as a new food and it&apos;s saved for next time.</p>
+        <button type="button" className="btn primary" onClick={() => onNew(state.code)}>Add as new food</button>
+        <button type="button" className="btn" onClick={() => setState({ kind: 'scanning' })}>Scan again</button>
+      </div>
+    );
+  }
+  return (
+    <div className="stack">
+      <p>{state.message}</p>
+      <button type="button" className="btn" onClick={() => setState({ kind: 'scanning' })}>Try again</button>
+    </div>
+  );
+}
+
+function Scanner({ detector, getUserMedia, onCode, onError }: {
+  detector: Detector; getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream>;
+  onCode: (code: string) => void; onError: (message: string) => void;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const cb = useRef({ onCode, onError });
+  cb.current = { onCode, onError };
+
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      clearTimeout(timer);
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+    const tick = async () => {
+      if (stopped || !video.current) return;
+      let codes: string[] = [];
+      try { codes = await detector.detect(video.current); } catch { /* frame not ready yet */ }
+      if (stopped) return;
+      if (codes[0]) { stop(); cb.current.onCode(codes[0]); return; }
+      timer = setTimeout(tick, 200);
+    };
+    getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(
+      (s) => {
+        stream = s;
+        if (stopped) { s.getTracks().forEach((t) => t.stop()); return; }
+        const v = video.current;
+        if (v) {
+          try { v.srcObject = s; } catch { /* test doubles */ }
+          v.play?.()?.catch?.(() => {});
+        }
+        tick();
+      },
+      (e: unknown) => {
+        if (stopped) return;
+        const name = e instanceof DOMException ? e.name : '';
+        cb.current.onError(name === 'NotAllowedError'
+          ? 'The camera is blocked. To allow camera access, go to iPhone Settings → Safari → Camera (or tap aA in Safari → Website Settings), then try again.'
+          : 'No camera is available here. You can still search or add the food yourself.');
+      },
+    );
+    return stop;
+  }, [detector, getUserMedia]);
+
+  return (
+    <div className="stack">
+      <div className="viewfinder">
+        <video ref={video} playsInline muted autoPlay aria-label="Camera" />
+        <div className="viewfinder-box" aria-hidden="true" />
+      </div>
+      <p className="muted small">Point at the barcode on the pack. Only the barcode number is sent to Open Food Facts.</p>
+    </div>
+  );
+}
