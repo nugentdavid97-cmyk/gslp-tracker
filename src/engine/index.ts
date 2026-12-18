@@ -5,3 +5,5 @@ export * from './plates';
 export * from './programme';
 export * from './progression';
 export * from './records';
+export * from './body';
+export * from './nutrition';

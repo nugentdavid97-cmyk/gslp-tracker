@@ -1,0 +1,135 @@
+export type Sex = 'male' | 'female';
+export type Activity = 'sedentary' | 'light' | 'moderate' | 'very';
+
+export const ACTIVITY: Record<Activity, { label: string; hint: string; factor: number }> = {
+  sedentary: { label: 'Sedentary', hint: 'Desk job, little walking, no training', factor: 1.2 },
+  light: { label: 'Lightly active', hint: 'Desk job plus 3 lifting sessions a week', factor: 1.375 },
+  moderate: { label: 'Moderately active', hint: 'On your feet a lot, or training 4–5 days', factor: 1.55 },
+  very: { label: 'Very active', hint: 'Physical job plus hard training most days', factor: 1.725 },
+};
+
+export interface Profile {
+  sex?: Sex;
+  dob?: string;
+  heightCm?: number;
+  activity?: Activity;
+  rateKgPerWeek: number;
+  proteinPerKg: number;
+}
+
+export const defaultProfile = (): Profile => ({ rateKgPerWeek: 0.5, proteinPerKg: 1.2 });
+
+/** Whole years between a 'YYYY-MM-DD' birth date and a 'YYYY-MM-DD' day. */
+export function ageOn(dob: string, today: string): number {
+  const [y1, m1, d1] = dob.split('-').map(Number);
+  const [y2, m2, d2] = today.split('-').map(Number);
+  return y2 - y1 - (m2 < m1 || (m2 === m1 && d2 < d1) ? 1 : 0);
+}
+
+/** Mifflin-St Jeor resting energy, kcal/day. */
+export const bmr = ({ sex, kg, cm, age }: { sex: Sex; kg: number; cm: number; age: number }): number =>
+  10 * kg + 6.25 * cm - 5 * age + (sex === 'male' ? 5 : -161);
+
+export const KCAL_PER_KG = 7700;
+const round10 = (n: number) => Math.round(n / 10) * 10;
+const round5 = (n: number) => Math.round(n / 5) * 5;
+
+export interface Targets { bmr: number; maintenance: number; calories: number; protein: number }
+
+export function targets(p: Profile, trendKg: number | null, today: string): Targets | null {
+  if (!p.sex || !p.dob || !p.heightCm || !p.activity || trendKg === null) return null;
+  const b = bmr({ sex: p.sex, kg: trendKg, cm: p.heightCm, age: ageOn(p.dob, today) });
+  const maintenance = b * ACTIVITY[p.activity].factor;
+  const deficit = (p.rateKgPerWeek * KCAL_PER_KG) / 7;
+  return {
+    bmr: Math.round(b),
+    maintenance: Math.round(maintenance),
+    calories: Math.max(round10(maintenance - deficit), round10(b)),
+    protein: round5(p.proteinPerKg * trendKg),
+  };
+}
+
+export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks';
+export const MEALS: { id: Meal; label: string }[] = [
+  { id: 'breakfast', label: 'Breakfast' },
+  { id: 'lunch', label: 'Lunch' },
+  { id: 'dinner', label: 'Dinner' },
+  { id: 'snacks', label: 'Snacks' },
+];
+
+export interface Food {
+  id: string;
+  name: string;
+  brand?: string;
+  barcode?: string;
+  basis: 'per100g' | 'perServing';
+  kcal: number;
+  protein: number;
+  carbs: number | null;
+  fat: number | null;
+  servingG?: number;
+  servingLabel?: string;
+  source: 'custom' | 'off';
+  updatedAt: string;
+}
+
+export interface Amount { grams?: number; servings?: number }
+
+export interface Nutrition { kcal: number; protein: number; carbs: number | null; fat: number | null }
+
+export interface DiaryEntry extends Nutrition {
+  id: string;
+  date: string;
+  meal: Meal;
+  name: string;
+  brand?: string;
+  foodId?: string;
+  amount: Amount;
+  createdAt: string;
+}
+
+export type MealItem = Omit<DiaryEntry, 'id' | 'date' | 'meal' | 'createdAt'>;
+export interface SavedMeal { id: string; name: string; items: MealItem[] }
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** How many grams (per100g) or servings (perServing) the amount is worth, as a multiplier. */
+function factor(food: Food, amount: Amount): number {
+  if (food.basis === 'per100g') {
+    const g = amount.grams ?? (amount.servings !== undefined && food.servingG ? amount.servings * food.servingG : 0);
+    return g / 100;
+  }
+  return amount.servings ?? (amount.grams !== undefined && food.servingG ? amount.grams / food.servingG : 0);
+}
+
+export function entryNutrition(food: Food, amount: Amount): Nutrition {
+  const f = factor(food, amount);
+  return {
+    kcal: Math.round(food.kcal * f),
+    protein: r1(food.protein * f),
+    carbs: food.carbs === null ? null : r1(food.carbs * f),
+    fat: food.fat === null ? null : r1(food.fat * f),
+  };
+}
+
+export function makeEntry(food: Food, amount: Amount, date: string, meal: Meal, id: string, now: string): DiaryEntry {
+  return {
+    id, date, meal, name: food.name, ...(food.brand ? { brand: food.brand } : {}), foodId: food.id,
+    amount, ...entryNutrition(food, amount), createdAt: now,
+  };
+}
+
+export interface DayTotals { kcal: number; protein: number; byMeal: Record<Meal, { kcal: number; protein: number }> }
+
+export function dayTotals(entries: Pick<DiaryEntry, 'meal' | 'kcal' | 'protein'>[]): DayTotals {
+  const byMeal = Object.fromEntries(MEALS.map((m) => [m.id, { kcal: 0, protein: 0 }])) as DayTotals['byMeal'];
+  let kcal = 0;
+  let protein = 0;
+  for (const e of entries) {
+    byMeal[e.meal].kcal += e.kcal;
+    byMeal[e.meal].protein = r1(byMeal[e.meal].protein + e.protein);
+    kcal += e.kcal;
+    protein = r1(protein + e.protein);
+  }
+  return { kcal, protein, byMeal };
+}
