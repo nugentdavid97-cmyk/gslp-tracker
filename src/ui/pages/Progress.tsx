@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { e1rmHistory, EXERCISE_IDS, EXERCISES, records, weightHistory, type ExerciseId, type TrendPoint } from '../../engine';
+import {
+  e1rmHistory, EXERCISE_IDS, EXERCISES, fmtBodyweight, KG_PER_LB, kgToStLb, records, weightHistory,
+  type BodyweightUnit, type ExerciseId, type TrendPoint,
+} from '../../engine';
 import LineChart from '../components/LineChart';
 import { fmtDate, fmtDay, fmtKg, shiftDate } from '../format';
 import { useAppData } from '../useAppData';
@@ -11,7 +14,7 @@ const ORDER: ExerciseId[] = [
 const ms = (iso: string) => new Date(iso).getTime();
 
 export default function Progress() {
-  const { ready, sessions, derived, weights: bodyweights } = useAppData();
+  const { ready, sessions, derived, weights: bodyweights, profile } = useAppData();
   const [id, setId] = useState<ExerciseId | 'bodyweight'>('bench');
   if (!ready) return <main className="page"><h1>Progress</h1></main>;
   const chips = (
@@ -25,7 +28,7 @@ export default function Progress() {
     </div>
   );
   if (id === 'bodyweight') {
-    return <main className="page"><h1>Progress</h1>{chips}<Bodyweight weights={bodyweights} /></main>;
+    return <main className="page"><h1>Progress</h1>{chips}<Bodyweight weights={bodyweights} unit={profile.bodyweightUnit ?? 'kg'} /></main>;
   }
   const def = EXERCISES[id];
   const main = def.kind === 'main';
@@ -93,9 +96,14 @@ export default function Progress() {
   );
 }
 
-const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtKg(Math.abs(Math.round(n * 10) / 10))} kg`;
+/** A change in bodyweight: kg, or pounds when bodyweight is shown in stone. */
+const signed = (kg: number, unit: BodyweightUnit) => {
+  const n = Math.round((unit === 'st' ? kg / KG_PER_LB : kg) * 10) / 10;
+  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtKg(Math.abs(n))} ${unit === 'st' ? 'lb' : 'kg'}`;
+};
+const stTick = (kg: number) => { const { st, lb } = kgToStLb(kg); return `${st} st ${Math.round(lb)}`; };
 
-function Bodyweight({ weights }: { weights: TrendPoint[] }) {
+function Bodyweight({ weights, unit }: { weights: TrendPoint[]; unit: BodyweightUnit }) {
   const last = weights.at(-1);
   const weekAgo = last ? [...weights].reverse().find((w) => w.date <= shiftDate(last.date, -7)) : undefined;
   const ms = (day: string) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
@@ -104,23 +112,24 @@ function Bodyweight({ weights }: { weights: TrendPoint[] }) {
       <div className="grid3 stats3">
         <div className="stat" role="group" aria-label="Latest trend">
           <div className="label">Trend</div>
-          <div className="value num">{last ? `${fmtKg(last.trendKg)} kg` : '—'}</div>
+          <div className="value num">{last ? fmtBodyweight(last.trendKg, unit) : '—'}</div>
           {last && <div className="muted small">{fmtDay(last.date)}</div>}
         </div>
         <div className="stat" role="group" aria-label="Last 7 days">
           <div className="label">7 days</div>
-          <div className="value num">{last && weekAgo ? signed(last.trendKg - weekAgo.trendKg) : '—'}</div>
+          <div className="value num">{last && weekAgo ? signed(last.trendKg - weekAgo.trendKg, unit) : '—'}</div>
         </div>
         <div className="stat" role="group" aria-label="Since first weigh-in">
           <div className="label">Since start</div>
-          <div className="value num">{last ? signed(last.trendKg - weights[0].trendKg) : '—'}</div>
+          <div className="value num">{last ? signed(last.trendKg - weights[0].trendKg, unit) : '—'}</div>
         </div>
       </div>
       <section className="card">
         <h3>Bodyweight</h3>
         <p className="muted small">The trend smooths out day-to-day water and food swings. Your calorie target uses it.</p>
         <LineChart label="Bodyweight" unit="kg" emptyText="Weigh in on a couple of days to see your trend"
-          points={weights.map((w) => ({ x: ms(w.date), y: w.kg }))} trend={weights.map((w) => w.trendKg)} />
+          points={weights.map((w) => ({ x: ms(w.date), y: w.kg }))} trend={weights.map((w) => w.trendKg)}
+          {...(unit === 'st' ? { format: (v: number) => fmtBodyweight(v, 'st'), tickFormat: stTick } : {})} />
       </section>
     </>
   );

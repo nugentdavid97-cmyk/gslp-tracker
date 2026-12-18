@@ -48,7 +48,7 @@ export default function Dashboard() {
       )}
 
       <TodayCard targets={targets} todayTotals={todayTotals} profile={profile} />
-      <LogWeight weights={weights} trendKg={trendKg} today={today} />
+      <LogWeight weights={weights} trendKg={trendKg} today={today} unit={profile.bodyweightUnit} />
 
       <section className="card hero">
         <div className="row between">

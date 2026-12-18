@@ -25,13 +25,15 @@ const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day
 
 interface Props {
   points: ChartPoint[]; label: string; unit: string; markerLabel?: string;
+  /** Formats a value with its unit (default: "<kg> <unit>") and an axis tick (default: the number). */
+  format?: (v: number) => string; tickFormat?: (v: number) => string;
   /** Optional smoothed values, one per point. Then the points are drawn as dots and the trend as the line. */
   trend?: number[];
   emptyText?: string;
 }
 
 /** Single-series line chart over time, with crosshair tooltip, deload markers and a table view. */
-export default function LineChart({ points, label, unit, markerLabel = 'Deload', trend, emptyText = 'Log a couple of workouts to see your progress' }: Props) {
+export default function LineChart({ points, label, unit, markerLabel = 'Deload', trend, format, tickFormat = fmtKg, emptyText = 'Log a couple of workouts to see your progress' }: Props) {
   const gradId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -52,7 +54,7 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
   const area = `${line} L${sx(xMax).toFixed(1)},${sy(yMin).toFixed(1)} L${sx(xMin).toFixed(1)},${sy(yMin).toFixed(1)} Z`;
   const last = points[points.length - 1];
   const lastY = lineY(points.length - 1);
-  const fmt = (v: number) => `${fmtKg(v)} ${unit}`;
+  const fmt = format ?? ((v: number) => `${fmtKg(v)} ${unit}`);
 
   const onMove = (e: React.PointerEvent) => {
     const rect = svgRef.current?.getBoundingClientRect();
@@ -92,7 +94,7 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD_L} x2={W - PAD_R} y1={sy(t)} y2={sy(t)} stroke="var(--line)" strokeWidth={1} />
-            <text x={PAD_L - 6} y={sy(t) + 4} textAnchor="end" className="axis">{fmtKg(t)}</text>
+            <text x={PAD_L - 6} y={sy(t) + 4} textAnchor="end" className="axis">{tickFormat(t)}</text>
           </g>
         ))}
         <text x={PAD_L} y={H - 6} className="axis">{shortDate(xMin)}</text>

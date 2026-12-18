@@ -3,7 +3,10 @@ import { db } from '../../data/db';
 import { saveProfile } from '../../data/repo';
 import { ACTIVITY, targets, type Activity, type Profile } from '../../engine';
 import { fmtInt } from '../format';
+import { applyTheme } from '../theme';
+import ColourPicker from './ColourPicker';
 import NumField from './NumField';
+import TextField from './TextField';
 
 const RATES = [0, 0.25, 0.5, 0.75, 1];
 const CM_PER_IN = 2.54;
@@ -27,7 +30,9 @@ export default function ProfileCard({ profile, trendKg, today }: { profile: Prof
 
   const save = async () => {
     try {
-      await saveProfile(db, draft);
+      const name = draft.name?.trim();
+      await saveProfile(db, { ...draft, name: name || undefined });
+      applyTheme(draft.theme);
       setMsg({ text: 'Saved.' });
     } catch (e) {
       setMsg({ text: (e as Error).message, error: true });
@@ -38,6 +43,11 @@ export default function ProfileCard({ profile, trendKg, today }: { profile: Prof
     <details className="section">
       <summary>Profile &amp; targets</summary>
       <div className="body">
+        <TextField label="Name" value={draft.name ?? ''} onChange={(name) => set({ name })} />
+        <div className="segmented" role="group" aria-label="Bodyweight unit">
+          <button type="button" aria-pressed={(draft.bodyweightUnit ?? 'kg') === 'kg'} onClick={() => set({ bodyweightUnit: 'kg' })}>kg</button>
+          <button type="button" aria-pressed={draft.bodyweightUnit === 'st'} onClick={() => set({ bodyweightUnit: 'st' })}>st &amp; lb</button>
+        </div>
         <div className="segmented" role="group" aria-label="Sex">
           <button type="button" aria-pressed={draft.sex === 'male'} onClick={() => set({ sex: 'male' })}>Male</button>
           <button type="button" aria-pressed={draft.sex === 'female'} onClick={() => set({ sex: 'female' })}>Female</button>
@@ -81,6 +91,8 @@ export default function ProfileCard({ profile, trendKg, today }: { profile: Prof
             <div className="muted">{complete ? 'Log your weight on Home to see your targets.' : 'Fill in your details to see your targets.'}</div>
           )}
         </div>
+        <h3>Colour</h3>
+        <ColourPicker value={draft.theme ?? 'red'} onChange={(theme) => set({ theme })} />
         <button type="button" className="btn primary" onClick={save}>Save profile</button>
         {msg && <p className={msg.error ? 'error' : 'muted small'}>{msg.text}</p>}
       </div>
