@@ -31,7 +31,7 @@ export default function AddFood({ date, meal, onClose, extraTabs = [] }: { date:
     onClose();
   };
 
-  const tabs = [...TABS.slice(0, 3), ...extraTabs.map(({ id, label }) => ({ id, label })), TABS[3]];
+  const tabs = [TABS[0], ...extraTabs.map(({ id, label }) => ({ id, label })), ...TABS.slice(1)];
   let body: ReactNode;
   if (picked) body = <AmountStep food={picked} mealLabel={mealLabel} onBack={() => setPicked(null)} onAdd={(a) => add(picked, a)} />;
   else if (creating) body = <FoodForm barcode={creating.barcode} onCancel={() => setCreating(null)} onSaved={(f) => { setCreating(null); setPicked(f); }} />;

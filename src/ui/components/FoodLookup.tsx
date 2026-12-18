@@ -26,8 +26,8 @@ export function makeFoodTabs(deps: LookupDeps = {}): ExtraTab[] {
     detect: async (v) => (await import('../scanDetector')).zxingDetector.detect(v),
   };
   return [
-    { id: 'search', label: 'Search', render: (pick) => <SearchTab fetchFn={fetchFn} onPick={pick} /> },
     { id: 'scan', label: 'Scan', render: (pick, newFood) => <ScanTab fetchFn={fetchFn} detector={detector} getUserMedia={getUserMedia} onPick={pick} onNew={newFood} /> },
+    { id: 'search', label: 'Search', render: (pick) => <SearchTab fetchFn={fetchFn} onPick={pick} /> },
   ];
 }
 

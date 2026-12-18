@@ -67,6 +67,12 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
 
   return (
     <figure className="chart">
+      {hasTrend && (
+        <ul className="legend" aria-label="Legend">
+          <li><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="var(--muted)" /></svg> Weigh-in</li>
+          <li><svg width="16" height="10" aria-hidden="true"><line x1="1" x2="15" y1="5" y2="5" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" /></svg> Trend</li>
+        </ul>
+      )}
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
@@ -93,7 +99,7 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
         <text x={W - PAD_R} y={H - 6} textAnchor="end" className="axis">{shortDate(xMax)}</text>
         <path d={area} fill={`url(#${gradId})`} />
         {hasTrend && points.map((p) => (
-          <circle key={`d${p.x}`} className="raw-dot" cx={sx(p.x)} cy={sy(p.y)} r={3} fill="var(--muted)" stroke="var(--surface)" strokeWidth={1.5} />
+          <circle key={`d${p.x}`} className="raw-dot" cx={sx(p.x)} cy={sy(p.y)} r={4} fill="var(--muted)" stroke="var(--surface)" strokeWidth={2} />
         ))}
         <path className="series-line" d={line} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {points.filter((p) => p.marker).map((p) => {
@@ -116,12 +122,7 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
         {h
           ? <span className="num"><strong>{fmt(h.y)}</strong>{hasTrend ? ` · trend ${fmt(lineY(hover as number))}` : ''} · {shortDate(h.x)}{h.marker ? ` · ${markerLabel}` : ''}</span>
           : <span className="muted">{hasTrend ? 'Touch the chart to see each weigh-in' : 'Touch the chart to see each workout'}</span>}
-        {hasTrend && (
-          <ul className="legend" aria-label="Legend">
-            <li><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="var(--muted)" /></svg> Weigh-in</li>
-            <li><svg width="16" height="10" aria-hidden="true"><line x1="1" x2="15" y1="5" y2="5" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" /></svg> Trend</li>
-          </ul>
-        )}
+
         {hasMarkers && <span className="muted"><span style={{ color: 'var(--warn)' }}>▲</span> {markerLabel}</span>}
       </figcaption>
       <details className="chart-data">
