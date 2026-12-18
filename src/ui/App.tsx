@@ -3,6 +3,7 @@ import NavBar from './NavBar';
 import Dashboard from './pages/Dashboard';
 import History from './pages/History';
 import Plates from './pages/Plates';
+import Progress from './pages/Progress';
 import SessionEdit from './pages/SessionEdit';
 import Settings from './pages/Settings';
 import Workout from './pages/Workout';
@@ -14,6 +15,7 @@ function Shell() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/workout" element={<Workout />} />
+        <Route path="/progress" element={<Progress />} />
         <Route path="/history" element={<History />} />
         <Route path="/history/:id" element={<SessionEdit />} />
         <Route path="/settings" element={<Settings />} />

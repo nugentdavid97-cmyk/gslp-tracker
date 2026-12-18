@@ -12,3 +12,9 @@ test('nav shows tabs and routes to settings', async () => {
   await userEvent.click(screen.getByRole('link', { name: /settings/i }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
 });
+
+test('nav has a Progress tab', async () => {
+  render(<App />);
+  await userEvent.click(await screen.findByRole('link', { name: /progress/i }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Progress' })).toBeInTheDocument();
+});
