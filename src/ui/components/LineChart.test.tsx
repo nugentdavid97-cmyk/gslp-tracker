@@ -48,3 +48,23 @@ test('has a table view of the data', () => {
   expect(screen.getByRole('table', { name: 'Working weight' })).toBeInTheDocument();
   expect(screen.getAllByRole('row')).toHaveLength(3);
 });
+
+test('with a trend, weigh-ins are dots, the trend is the line, and there is a legend', async () => {
+  const { render: r, screen: s, within: w } = await import('@testing-library/react');
+  const pts = [140, 141, 139.5].map((y, i) => ({ x: Date.UTC(2026, 0, i + 1), y }));
+  const { container } = r(<LineChart points={pts} trend={[140, 140.1, 140]} label="Bodyweight" unit="kg" />);
+  expect(container.querySelectorAll('circle.raw-dot')).toHaveLength(3);
+  expect(container.querySelectorAll('path.series-line')).toHaveLength(1);
+  const legend = s.getByRole('list', { name: 'Legend' });
+  expect(legend).toHaveTextContent('Weigh-in');
+  expect(legend).toHaveTextContent('Trend');
+  expect(container.querySelector('.end-label')?.textContent).toBe('140 kg');
+  const table = s.getByRole('table', { name: 'Bodyweight' });
+  expect(w(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Date', 'Weigh-in', 'Trend']);
+});
+
+test('a custom empty message is shown', async () => {
+  const { render: r, screen: s } = await import('@testing-library/react');
+  r(<LineChart points={[]} label="Bodyweight" unit="kg" emptyText="Weigh in on a couple of days to see your trend" />);
+  expect(s.getByText('Weigh in on a couple of days to see your trend')).toBeInTheDocument();
+});

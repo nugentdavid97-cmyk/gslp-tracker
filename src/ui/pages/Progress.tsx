@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { e1rmHistory, EXERCISE_IDS, EXERCISES, records, weightHistory, type ExerciseId } from '../../engine';
+import { e1rmHistory, EXERCISE_IDS, EXERCISES, records, weightHistory, type ExerciseId, type TrendPoint } from '../../engine';
 import LineChart from '../components/LineChart';
-import { fmtDate, fmtKg } from '../format';
+import { fmtDate, fmtDay, fmtKg, shiftDate } from '../format';
 import { useAppData } from '../useAppData';
 
 const ORDER: ExerciseId[] = [
@@ -11,9 +11,22 @@ const ORDER: ExerciseId[] = [
 const ms = (iso: string) => new Date(iso).getTime();
 
 export default function Progress() {
-  const { ready, sessions, derived } = useAppData();
-  const [id, setId] = useState<ExerciseId>('bench');
+  const { ready, sessions, derived, weights: bodyweights } = useAppData();
+  const [id, setId] = useState<ExerciseId | 'bodyweight'>('bench');
   if (!ready) return <main className="page"><h1>Progress</h1></main>;
+  const chips = (
+    <div className="chip-scroll" role="group" aria-label="Lift">
+      <button type="button" className="chip-btn" aria-pressed={id === 'bodyweight'} onClick={() => setId('bodyweight')}>Bodyweight</button>
+      {ORDER.map((x) => (
+        <button key={x} type="button" className="chip-btn" aria-pressed={x === id} onClick={() => setId(x)}>
+          {EXERCISES[x].name}
+        </button>
+      ))}
+    </div>
+  );
+  if (id === 'bodyweight') {
+    return <main className="page"><h1>Progress</h1>{chips}<Bodyweight weights={bodyweights} /></main>;
+  }
   const def = EXERCISES[id];
   const main = def.kind === 'main';
   const each = def.perDumbbell ? ' each' : '';
@@ -26,13 +39,7 @@ export default function Progress() {
     <main className="page">
       <h1>Progress</h1>
 
-      <div className="chip-scroll" role="group" aria-label="Lift">
-        {ORDER.map((x) => (
-          <button key={x} type="button" className="chip-btn" aria-pressed={x === id} onClick={() => setId(x)}>
-            {EXERCISES[x].name}
-          </button>
-        ))}
-      </div>
+      {chips}
 
       <div className="grid2">
         <div className="stat" role="group" aria-label="Heaviest">
@@ -83,5 +90,38 @@ export default function Progress() {
         </section>
       )}
     </main>
+  );
+}
+
+const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtKg(Math.abs(Math.round(n * 10) / 10))} kg`;
+
+function Bodyweight({ weights }: { weights: TrendPoint[] }) {
+  const last = weights.at(-1);
+  const weekAgo = last ? [...weights].reverse().find((w) => w.date <= shiftDate(last.date, -7)) : undefined;
+  const ms = (day: string) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  return (
+    <>
+      <div className="grid3 stats3">
+        <div className="stat" role="group" aria-label="Latest trend">
+          <div className="label">Trend</div>
+          <div className="value num">{last ? `${fmtKg(last.trendKg)} kg` : '—'}</div>
+          {last && <div className="muted small">{fmtDay(last.date)}</div>}
+        </div>
+        <div className="stat" role="group" aria-label="Last 7 days">
+          <div className="label">7 days</div>
+          <div className="value num">{last && weekAgo ? signed(last.trendKg - weekAgo.trendKg) : '—'}</div>
+        </div>
+        <div className="stat" role="group" aria-label="Since first weigh-in">
+          <div className="label">Since start</div>
+          <div className="value num">{last ? signed(last.trendKg - weights[0].trendKg) : '—'}</div>
+        </div>
+      </div>
+      <section className="card">
+        <h3>Bodyweight</h3>
+        <p className="muted small">The trend smooths out day-to-day water and food swings. Your calorie target uses it.</p>
+        <LineChart label="Bodyweight" unit="kg" emptyText="Weigh in on a couple of days to see your trend"
+          points={weights.map((w) => ({ x: ms(w.date), y: w.kg }))} trend={weights.map((w) => w.trendKg)} />
+      </section>
+    </>
   );
 }

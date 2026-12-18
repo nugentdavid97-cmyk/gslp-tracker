@@ -37,7 +37,7 @@ test('search shows Open Food Facts results and saves the one you pick', async ()
   const sheet = await open('Search', { fetchFn });
   await userEvent.type(within(sheet).getByLabelText('Search foods'), 'baked beans{Enter}');
   await userEvent.click(await within(sheet).findByRole('button', { name: /Baked Beans/ }));
-  expect(within(sheet).getByLabelText('Amount (g)')).toHaveValue(207);
+  expect(await within(sheet).findByLabelText('Amount (g)')).toHaveValue(207);
   expect(await db.foods.get(`off-${CODE}`)).toMatchObject({ name: 'Baked Beans', barcode: CODE });
   await userEvent.click(within(sheet).getByRole('button', { name: 'Add to Lunch' }));
   await waitFor(async () => expect((await db.diary.toArray())[0]).toMatchObject({ name: 'Baked Beans', kcal: 161 }));

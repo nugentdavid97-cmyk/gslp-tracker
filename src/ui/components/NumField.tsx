@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 
 interface Props {
   label: string;
@@ -13,9 +13,13 @@ interface Props {
 export default function NumField({ label, value, onChange, step = 0.25, min = 0, suffix }: Props) {
   const id = useId();
   const [text, setText] = useState(String(value));
-  useEffect(() => {
-    setText((t) => (Number(t) === value ? t : String(value)));
-  }, [value]);
+  // Follow outside changes to value during render (not in an effect), and only when value really
+  // changes, so a late effect can never overwrite what has just been typed.
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (Number(text) !== value) setText(String(value));
+  }
   return (
     <label className="field" htmlFor={id}>
       <span>{label}</span>

@@ -23,27 +23,35 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
 const W = 340, H = 180, PAD_L = 36, PAD_R = 14, PAD_T = 22, PAD_B = 24;
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-interface Props { points: ChartPoint[]; label: string; unit: string; markerLabel?: string }
+interface Props {
+  points: ChartPoint[]; label: string; unit: string; markerLabel?: string;
+  /** Optional smoothed values, one per point. Then the points are drawn as dots and the trend as the line. */
+  trend?: number[];
+  emptyText?: string;
+}
 
 /** Single-series line chart over time, with crosshair tooltip, deload markers and a table view. */
-export default function LineChart({ points, label, unit, markerLabel = 'Deload' }: Props) {
+export default function LineChart({ points, label, unit, markerLabel = 'Deload', trend, emptyText = 'Log a couple of workouts to see your progress' }: Props) {
   const gradId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
 
   if (points.length < 2) {
-    return <p className="muted small chart-empty">Log a couple of workouts to see your progress</p>;
+    return <p className="muted small chart-empty">{emptyText}</p>;
   }
 
-  const ys = points.map((p) => p.y);
+  const hasTrend = trend !== undefined && trend.length === points.length;
+  const lineY = (i: number) => (hasTrend ? trend[i] : points[i].y);
+  const ys = [...points.map((p) => p.y), ...(hasTrend ? trend : [])];
   const ticks = niceTicks(Math.min(...ys), Math.max(...ys), 4);
   const yMin = ticks[0], yMax = ticks[ticks.length - 1];
   const xMin = points[0].x, xMax = points[points.length - 1].x;
   const sx = (x: number) => PAD_L + (xMax === xMin ? 0.5 : (x - xMin) / (xMax - xMin)) * (W - PAD_L - PAD_R);
   const sy = (y: number) => PAD_T + (1 - (y - yMin) / (yMax - yMin)) * (H - PAD_T - PAD_B);
-  const line = points.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(lineY(i)).toFixed(1)}`).join(' ');
   const area = `${line} L${sx(xMax).toFixed(1)},${sy(yMin).toFixed(1)} L${sx(xMin).toFixed(1)},${sy(yMin).toFixed(1)} Z`;
   const last = points[points.length - 1];
+  const lastY = lineY(points.length - 1);
   const fmt = (v: number) => `${fmtKg(v)} ${unit}`;
 
   const onMove = (e: React.PointerEvent) => {
@@ -63,7 +71,7 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload' 
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`${label}: ${fmt(points[0].y)} to ${fmt(last.y)}`}
+        aria-label={`${label}: ${fmt(lineY(0))} to ${fmt(lastY)}${hasTrend ? ' (trend)' : ''}`}
         onPointerMove={onMove}
         onPointerDown={onMove}
         onPointerLeave={() => setHover(null)}
@@ -84,6 +92,9 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload' 
         <text x={PAD_L} y={H - 6} className="axis">{shortDate(xMin)}</text>
         <text x={W - PAD_R} y={H - 6} textAnchor="end" className="axis">{shortDate(xMax)}</text>
         <path d={area} fill={`url(#${gradId})`} />
+        {hasTrend && points.map((p) => (
+          <circle key={`d${p.x}`} className="raw-dot" cx={sx(p.x)} cy={sy(p.y)} r={3} fill="var(--muted)" stroke="var(--surface)" strokeWidth={1.5} />
+        ))}
         <path className="series-line" d={line} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {points.filter((p) => p.marker).map((p) => {
           const cx = sx(p.x), cy = sy(p.y);
@@ -92,28 +103,34 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload' 
               fill="var(--warn)" stroke="var(--surface)" strokeWidth={2} />
           );
         })}
-        <circle cx={sx(last.x)} cy={sy(last.y)} r={4.5} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} />
-        <text x={Math.min(sx(last.x), W - PAD_R)} y={sy(last.y) - 10} textAnchor="end" className="end-label">{fmt(last.y)}</text>
+        <circle cx={sx(last.x)} cy={sy(lastY)} r={4.5} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} />
+        <text x={Math.min(sx(last.x), W - PAD_R)} y={sy(lastY) - 10} textAnchor="end" className="end-label">{fmt(lastY)}</text>
         {h && (
           <g pointerEvents="none">
             <line x1={sx(h.x)} x2={sx(h.x)} y1={PAD_T} y2={H - PAD_B} stroke="var(--muted)" strokeWidth={1} />
-            <circle cx={sx(h.x)} cy={sy(h.y)} r={5} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} />
+            <circle cx={sx(h.x)} cy={sy(lineY(hover as number))} r={5} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} />
           </g>
         )}
       </svg>
       <figcaption className="chart-caption">
         {h
-          ? <span className="num"><strong>{fmt(h.y)}</strong> · {shortDate(h.x)}{h.marker ? ` · ${markerLabel}` : ''}</span>
-          : <span className="muted">Touch the chart to see each workout</span>}
+          ? <span className="num"><strong>{fmt(h.y)}</strong>{hasTrend ? ` · trend ${fmt(lineY(hover as number))}` : ''} · {shortDate(h.x)}{h.marker ? ` · ${markerLabel}` : ''}</span>
+          : <span className="muted">{hasTrend ? 'Touch the chart to see each weigh-in' : 'Touch the chart to see each workout'}</span>}
+        {hasTrend && (
+          <ul className="legend" aria-label="Legend">
+            <li><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="var(--muted)" /></svg> Weigh-in</li>
+            <li><svg width="16" height="10" aria-hidden="true"><line x1="1" x2="15" y1="5" y2="5" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" /></svg> Trend</li>
+          </ul>
+        )}
         {hasMarkers && <span className="muted"><span style={{ color: 'var(--warn)' }}>▲</span> {markerLabel}</span>}
       </figcaption>
       <details className="chart-data">
         <summary>Show data</summary>
         <table aria-label={label}>
-          <thead><tr><th scope="col">Date</th><th scope="col">{label}</th></tr></thead>
+          <thead><tr><th scope="col">Date</th>{hasTrend ? <><th scope="col">Weigh-in</th><th scope="col">Trend</th></> : <th scope="col">{label}</th>}</tr></thead>
           <tbody>
             {points.map((p) => (
-              <tr key={p.x}><td>{shortDate(p.x)}</td><td className="num">{fmt(p.y)}{p.marker ? ` (${markerLabel.toLowerCase()})` : ''}</td></tr>
+              <tr key={p.x}><td>{shortDate(p.x)}</td><td className="num">{fmt(p.y)}{p.marker ? ` (${markerLabel.toLowerCase()})` : ''}</td>{hasTrend && <td className="num">{fmt(trend[points.indexOf(p)])}</td>}</tr>
             ))}
           </tbody>
         </table>

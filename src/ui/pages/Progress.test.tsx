@@ -48,3 +48,17 @@ test('accessories have no estimated 1RM section', async () => {
   expect(screen.queryByRole('heading', { name: 'Estimated 1RM' })).toBeNull();
   expect(screen.queryByRole('group', { name: 'Best estimated 1RM' })).toBeNull();
 });
+
+test('bodyweight shows the trend and how it has changed', async () => {
+  const { logWeight } = await import('../../data/repo');
+  for (let d = 1; d <= 10; d++) await logWeight(db, `2026-02-${String(d).padStart(2, '0')}`, 141 - d * 0.2);
+  renderPage();
+  const chips = await screen.findAllByRole('button', { pressed: false });
+  expect(chips[0]).toHaveTextContent('Bodyweight');
+  await userEvent.click(screen.getByRole('button', { name: 'Bodyweight' }));
+  expect(screen.getByRole('group', { name: 'Latest trend' })).toHaveTextContent('140.1 kg');
+  expect(screen.getByRole('group', { name: 'Last 7 days' })).toHaveTextContent('−0.6 kg');
+  expect(screen.getByRole('group', { name: 'Since first weigh-in' })).toHaveTextContent('−0.7 kg');
+  expect(screen.getByRole('img', { name: /Bodyweight/ })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Estimated 1RM' })).toBeNull();
+});
