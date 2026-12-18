@@ -53,16 +53,16 @@ Layout:
 | `src/ui/` | React screens and components. |
 | `scripts/make-icons.mjs` | Regenerates the app icons (`node scripts/make-icons.mjs`). |
 
-## Deploying (Cloudflare Pages, free)
+## Deploying (GitHub Pages, free)
 
-1. Push this repo to GitHub (a private repo is fine).
-2. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git** and pick the repo.
-3. Use these build settings: framework *None*, build command `npm run build`, output directory `dist`.
-4. Deploy. You'll get an HTTPS address like `https://gslp-tracker.pages.dev`.
+1. Create a **public** repository on GitHub. Free accounts only get Pages on public repos. That publishes the app's code, but never your workout data, which stays on your phone.
+2. Push this repo to it: `git remote add origin <repo URL>` then `git push -u origin main`.
+3. On GitHub, go to **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+4. Every push to `main` runs `.github/workflows/deploy.yml`, which installs, runs the tests, builds and deploys. The app appears at `https://<username>.github.io/<repo>/`.
 
-`public/_headers` stops the service worker and `index.html` being cached, so updates arrive promptly.
+The workflow sets `BASE_PATH=/<repo>/` so the app works under that sub-path.
 
-Prefer not to connect GitHub? Run `npm run build`, then `npx wrangler pages deploy dist` (it asks you to log in to Cloudflare once).
+Cloudflare Pages also works (build command `npm run build`, output `dist`). `public/_headers` sets cache headers there; GitHub Pages ignores that file.
 
 ### Installing on the iPhone
 
@@ -70,7 +70,7 @@ Open the address in **Safari**, tap **Share → Add to Home Screen**, then open 
 
 ### Updating
 
-Push to the main branch and Cloudflare rebuilds automatically. Open the app, close it, and open it again to get the new version. Your data isn't touched: storage upgrades are handled by Dexie schema versions.
+Push to the main branch and GitHub Actions rebuilds and redeploys automatically (about a minute). Open the app, close it, and open it again to get the new version. Your data isn't touched: storage upgrades are handled by Dexie schema versions.
 
 ## Data format
 
