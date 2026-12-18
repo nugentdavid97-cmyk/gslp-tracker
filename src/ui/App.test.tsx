@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test } from 'vitest';
 import { db } from '../data/db';
 import App from './App';
+import { seedSettings } from './testUtils';
 
-beforeEach(async () => { await Promise.all(db.tables.map((t) => t.clear())); window.location.hash = '#/'; });
+beforeEach(async () => { await Promise.all(db.tables.map((t) => t.clear())); await seedSettings(); window.location.hash = '#/'; });
 
 test('nav shows tabs and routes to settings', async () => {
   render(<App />);

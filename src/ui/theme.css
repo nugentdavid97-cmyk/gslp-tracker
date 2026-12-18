@@ -195,3 +195,17 @@ input[type='date'] { width: 100%; min-height: 44px; border-radius: 10px; border:
 .legend li { display: flex; align-items: center; gap: 5px; }
 .stats3 { text-align: left; }
 .stats3 .value { font-size: 18px; }
+
+/* Setup, colours, plan builder */
+.setup .progress { margin-top: 4px; }
+.setup-nav { position: sticky; bottom: 0; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: var(--bg); }
+.setup-nav .btn { flex: 1; }
+.choice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; width: 100%; padding: 14px 16px; border-radius: var(--radius); border: 2px solid var(--line); background: var(--surface); color: var(--text); font: inherit; min-height: var(--tap); }
+.choice[aria-pressed='true'] { border-color: var(--accent); }
+.swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.swatch { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px; border-radius: var(--radius); border: 2px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
+.swatch[aria-pressed='true'] { border-color: var(--text); }
+.swatch-dot { width: 36px; height: 36px; border-radius: 50%; }
+.plan-item { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.list-btn { justify-content: flex-start; text-align: left; }

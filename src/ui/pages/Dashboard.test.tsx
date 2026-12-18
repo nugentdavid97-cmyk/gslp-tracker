@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, expect, test } from 'vitest';
 import { db } from '../../data/db';
-import { putSession } from '../../data/repo';
-import type { Session } from '../../engine';
+import { putSession, saveProfile } from '../../data/repo';
+import { defaultProfile, type Session } from '../../engine';
 import { resetDb, seedSettings } from '../testUtils';
 import Dashboard from './Dashboard';
 
@@ -15,6 +15,7 @@ const renderPage = () => render(
       <Route path="/" element={<Dashboard />} />
       <Route path="/workout" element={<h1>Workout page</h1>} />
       <Route path="/settings" element={<h1>Settings page</h1>} />
+      <Route path="/setup" element={<h1>Setup page</h1>} />
     </Routes>
   </MemoryRouter>,
 );
@@ -23,10 +24,9 @@ const finished = (i: number): Session => ({
   finishedAt: `2026-01-${String(i + 1).padStart(2, '0')}T11:00:00.000Z`, status: 'finished', entries: [],
 });
 
-test('first run points to settings', async () => {
+test('a phone that is not set up goes to setup', async () => {
   renderPage();
-  await userEvent.click(await screen.findByRole('link', { name: /set your starting weights/i }));
-  expect(await screen.findByText('Settings page')).toBeInTheDocument();
+  expect(await screen.findByText('Setup page')).toBeInTheDocument();
 });
 
 test('shows the next workout in the rotation', async () => {
@@ -79,8 +79,18 @@ test('double-tapping start creates one workout', async () => {
   expect(await db.sessions.count()).toBe(1);
 });
 
-test("the app is branded David's Lifts", async () => {
+test('Home is titled with your name, and asks for it when there is none', async () => {
   await seedSettings();
   renderPage();
-  expect(await screen.findByRole('heading', { level: 1, name: "David's Lifts" })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Lifts' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: /add your name/i }));
+  expect(await screen.findByText('Settings page')).toBeInTheDocument();
+});
+
+test("Home says Sam's Lifts once a name is saved", async () => {
+  await seedSettings();
+  await saveProfile(db, { ...defaultProfile(), name: 'Sam' });
+  renderPage();
+  expect(await screen.findByRole('heading', { level: 1, name: "Sam's Lifts" })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /add your name/i })).not.toBeInTheDocument();
 });

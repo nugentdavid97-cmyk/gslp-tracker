@@ -1,4 +1,7 @@
-import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { db } from '../data/db';
 import { makeFoodTabs } from './components/FoodLookup';
 import NavBar from './NavBar';
 import Dashboard from './pages/Dashboard';
@@ -7,13 +10,24 @@ import History from './pages/History';
 import Plates from './pages/Plates';
 import Progress from './pages/Progress';
 import SessionEdit from './pages/SessionEdit';
+import Setup from './pages/Setup';
 import Settings from './pages/Settings';
 import Workout from './pages/Workout';
+import { applyTheme } from './theme';
 
 const FOOD_TABS = makeFoodTabs();
 
-function Shell() {
+export function Shell() {
   const { pathname } = useLocation();
+  // undefined while loading; null on a phone that hasn't been set up.
+  const meta = useLiveQuery(async () => (await db.meta.get('meta')) ?? null);
+  const theme = meta?.profile?.theme;
+  const setUp = Boolean(meta);
+  useEffect(() => { if (setUp) applyTheme(theme); }, [setUp, theme]);
+
+  if (meta === undefined) return <div className="app" />;
+  if (meta === null && pathname !== '/setup') return <Navigate to="/setup" replace />;
+  if (meta && pathname === '/setup') return <Navigate to="/" replace />;
   return (
     <div className="app">
       <Routes>
@@ -25,8 +39,9 @@ function Shell() {
         <Route path="/history/:id" element={<SessionEdit />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/plates" element={<Plates />} />
+        <Route path="/setup" element={<Setup />} />
       </Routes>
-      {pathname !== '/workout' && <NavBar />}
+      {pathname !== '/workout' && pathname !== '/setup' && <NavBar />}
     </div>
   );
 }

@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { db } from '../../data/db';
 import { startSession } from '../../data/repo';
-import { EXERCISE_IDS, EXERCISES, prescribe, slotInfo, TEMPLATES, upcomingIncreases } from '../../engine';
-import { APP_NAME } from '../brand';
+import { appTitle, EXERCISE_IDS, EXERCISES, prescribe, slotInfo, TEMPLATES, upcomingIncreases } from '../../engine';
 import LogWeight from '../components/LogWeight';
 import TodayCard from '../components/TodayCard';
 import { fmtDate, fmtKg, newId } from '../format';
@@ -18,18 +17,7 @@ export default function Dashboard() {
   const [starting, setStarting] = useState(false);
 
   if (!ready) return <main className="page" />;
-  if (!settings || !derived) {
-    return (
-      <main className="page">
-        <h1>{APP_NAME}</h1>
-        <section className="card hero">
-          <h3>Let&apos;s get set up</h3>
-          <p className="muted">Tell the app what you lift now and it will handle the rest.</p>
-          <Link className="btn primary big" to="/settings">Set your starting weights</Link>
-        </section>
-      </main>
-    );
-  }
+  if (!settings || !derived) return <Navigate to="/setup" replace />;
 
   const slot = inProgress ? inProgress.slot : nextSlot;
   const info = slotInfo(slot);
@@ -48,7 +36,10 @@ export default function Dashboard() {
 
   return (
     <main className="page">
-      <h1>{APP_NAME}</h1>
+      <h1>{appTitle(profile.name)}</h1>
+      {!profile.name && (
+        <Link to="/settings" className="banner" style={{ textDecoration: 'none' }}>Add your name in Settings → Profile</Link>
+      )}
 
       {sinceBackup >= BACKUP_EVERY && (
         <Link to="/settings" className="banner" style={{ textDecoration: 'none' }}>
