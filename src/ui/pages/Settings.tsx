@@ -7,6 +7,7 @@ import {
 } from '../../engine';
 import BackupCard from '../components/BackupCard';
 import NumField from '../components/NumField';
+import PlanCard from '../components/PlanCard';
 import ProfileCard from '../components/ProfileCard';
 import { fmtKg, newId } from '../format';
 import { useAppData } from '../useAppData';
@@ -24,7 +25,8 @@ function setEx(s: S, id: ExerciseId, patch: Partial<S['exercises'][ExerciseId]>)
 }
 
 export default function Settings() {
-  const { ready, settings, profile, trendKg, today } = useAppData();
+  const { ready, settings, profile, trendKg, today, plan } = useAppData();
+  const gslp = plan.mode === 'gslp';
   const firstRun = ready && !settings;
   const [draft, setDraft] = useState<S | null>(null);
   const [saved, setSaved] = useState(false);
@@ -70,6 +72,7 @@ export default function Settings() {
         </div>
       )}
 
+      {gslp && (
       <details className="section" open={firstRun}>
         <summary>Starting weights</summary>
         <div className="body">
@@ -81,7 +84,9 @@ export default function Settings() {
           ))}
         </div>
       </details>
+      )}
 
+      {gslp && (
       <details className="section">
         <summary>Progression</summary>
         <div className="body">
@@ -109,6 +114,7 @@ export default function Settings() {
             onChange={(v) => update({ ...draft, deloadPct: Math.min(50, v) / 100 })} />
         </div>
       </details>
+      )}
 
       <details className="section">
         <summary>Equipment</summary>
@@ -135,6 +141,7 @@ export default function Settings() {
         </div>
       </details>
 
+      {gslp && (
       <details className="section">
         <summary>Rest timers</summary>
         <div className="body">
@@ -144,7 +151,9 @@ export default function Settings() {
           ))}
         </div>
       </details>
+      )}
 
+      {gslp && (
       <details className="section">
         <summary>Accessories</summary>
         <div className="body">
@@ -156,6 +165,7 @@ export default function Settings() {
           ))}
         </div>
       </details>
+      )}
 
       {dirty && (
         <div className="row">
@@ -166,7 +176,8 @@ export default function Settings() {
       {saved && !dirty && <p className="muted small">Saved.</p>}
 
       {settings && <ProfileCard key={gen} profile={profile} trendKg={trendKg} today={today} />}
-      {settings && <OverrideCard />}
+      {settings && <PlanCard key={`plan-${gen}`} plan={plan} />}
+      {settings && gslp && <OverrideCard />}
       <BackupCard canExport={Boolean(settings)} onImported={onImported} />
     </main>
   );

@@ -2,8 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import { db, type Meta } from '../data/db';
 import {
-  dayTotals, defaultProfile, deriveState, latestTrendKg, nextSlot, targets, trendSeries,
-  type DayTotals, type DiaryEntry, type Override, type Profile, type Session, type Settings, type Targets, type TrendPoint,
+  dayTotals, defaultPlan, defaultProfile, deriveState, latestTrendKg, nextSlot, targets, trendSeries,
+  type DayTotals, type DiaryEntry, type Override, type PlanConfig, type Profile, type Session, type Settings, type Targets, type TrendPoint,
 } from '../engine';
 import { useToday } from './useToday';
 
@@ -18,6 +18,7 @@ export interface AppData {
   inProgress: Session | undefined;
   today: string;
   profile: Profile;
+  plan: PlanConfig;
   weights: TrendPoint[];
   trendKg: number | null;
   targets: Targets | null;
@@ -53,6 +54,7 @@ export function useAppData(): AppData {
       inProgress: sessions.find((s) => s.status === 'in_progress'),
       today,
       profile,
+      plan: raw?.meta?.plan ?? defaultPlan(),
       weights,
       trendKg,
       targets: targets(profile, trendKg, today),
