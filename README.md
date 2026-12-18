@@ -1,17 +1,29 @@
-# David's Lifts
+# Lifts
 
-A workout log for a modified Phrak's GreySkull LP programme, with bodyweight and calorie tracking. It runs on your iPhone as an installed web app (PWA).
+A workout log with bodyweight and calorie tracking. It runs on an iPhone as an installed web app (PWA). Use the built-in GreySkull LP preset, which works out your weights for you, or build your own plan and log it freely.
 
 - **Local-first.** Everything is stored on your phone, in the browser's IndexedDB. There's no server, no account and no tracking. The only thing that ever leaves the phone is a barcode number or search words, sent to Open Food Facts when you scan or search for a food.
 - **Works offline** once installed, so no gym signal is fine.
 - **Weights look after themselves.** Current weights are always worked out from your logged history: progression, deloads, rounding to the plates you actually have, and accessory double progression. If you edit or delete an old workout, everything after it is recalculated.
 
-Design: [`docs/superpowers/specs/2026-12-18-gslp-tracker-design.md`](docs/superpowers/specs/2026-12-18-gslp-tracker-design.md), [bodyweight and nutrition](docs/superpowers/specs/2026-12-18-bodyweight-and-nutrition-design.md)
+Design: [`docs/superpowers/specs/2026-12-18-gslp-tracker-design.md`](docs/superpowers/specs/2026-12-18-gslp-tracker-design.md), [bodyweight and nutrition](docs/superpowers/specs/2026-12-18-bodyweight-and-nutrition-design.md), [setup, own plans and personalisation](docs/superpowers/specs/2026-12-18-multi-user-setup-design.md)
+
+## Sharing with someone else
+
+Send them the app address. They open it in Safari and tap **Share → Add to Home Screen**. On first launch they get a short setup:
+
+1. Name, sex, date of birth and height.
+2. Bodyweight, in kg or stone & lb.
+3. Goal (activity level and weekly loss), with their calorie and protein targets.
+4. Plan: the GSLP preset (then starting weights), or their own workouts.
+5. A colour: red, orange, green, teal, blue or purple.
+
+Their data stays on their phone, completely separate from yours. There are no accounts. To try setup yourself without touching your own data, open the address in a Safari private tab.
 
 ## Using it
 
-1. **First run:** go to Settings and enter your starting weights. Adjust your bar, plates, dumbbells and cable stacks under *Equipment* if they differ from the defaults.
-2. **Home** shows the next workout in the rotation (A1, B1, A1 / A2, B2, A2). Missing a day doesn't skip a workout.
+1. **First run:** the setup screens walk you through everything (see above). Adjust your bar, plates, dumbbells and cable stacks later under Settings → *Equipment* if they differ from the defaults. Name, bodyweight unit and colour are in Settings → *Profile & targets*.
+2. **Home (GSLP preset)** shows the next workout in the rotation (A1, B1, A1 / A2, B2, A2). Missing a day doesn't skip a workout.
 3. **During a workout:**
    - Tap a set to log the target reps.
    - Tap the last (AMRAP) set to enter how many reps you got.
@@ -19,8 +31,15 @@ Design: [`docs/superpowers/specs/2026-12-18-gslp-tracker-design.md`](docs/superp
    - Tap the weight to change today's weight.
    - The rest timer starts each time you log a set.
 4. **Finish** saves the workout and works out the next weights. A failed set (under 5 reps) deloads that lift by 10%, rounded down to a weight you can load. Lifts you skip or don't finish keep their weight.
+   **Own plan:** Settings → *Plan* switches between the GSLP preset and your own plan; your history is kept either way.
+   - Build named workouts (Push, Pull, Legs…) in order. Each exercise gets sets × reps and a rest time.
+   - Pick exercises from 32 common lifts or create your own (barbell, dumbbells, machine/cable or bodyweight).
+   - Home suggests the next workout in order; *Choose workout* picks another.
+   - Each exercise starts at what you last lifted. − / + move by a plate step (barbell), through your dumbbell sizes, or 2.5 kg; you can also type the weight.
+   - The first time you do an exercise, enter a weight before logging a set. Bodyweight exercises count added weight, so 0 means bodyweight only.
+   - *+* adds a set. There's no automatic progression: you decide when to go up.
 5. **History:** tap any workout to fix a typo. Weights after it are recalculated.
-6. **Progress:** pick a lift to see its working-weight chart (amber ▲ marks deloads), its estimated one-rep max (Epley) and its records: heaviest weight, best estimated 1RM and most reps at each weight. Touch a chart to read individual workouts; *Show data* lists every point. The **Bodyweight** chip shows your weigh-ins with a smoothed trend line.
+6. **Progress:** pick any lift you've logged to see its working-weight chart (amber ▲ marks deloads), its estimated one-rep max (Epley) and its records: heaviest weight, best estimated 1RM and most reps at each weight. Touch a chart to read individual workouts; *Show data* lists every point. The **Bodyweight** chip shows your weigh-ins with a smoothed trend line.
 7. **Bodyweight:** tap *Log weight* on Home (one weigh-in per day; logging again replaces it). The trend (an exponentially smoothed average) is what the calorie maths uses, so one salty meal doesn't move your target.
 8. **Calorie and protein targets:** fill in Settings → *Profile & targets* (sex, date of birth, height, activity, weekly loss rate, protein per kg). Calories come from the Mifflin-St Jeor formula × your activity level, minus the deficit for your loss rate (7,700 kcal per kg), and are never set below your BMR. Protein defaults to 1.2 g per kg of trend weight. It's an estimate, not medical advice.
 9. **Food:** each day has Breakfast, Lunch, Dinner and Snacks. *+ Add food* offers Recent, **Scan** (barcode), **Search** (Open Food Facts), My foods, Saved meals and Quick add. Tap an entry to change the amount or delete it; a meal's ⋯ menu saves it as a meal, copies it to another day or clears it. Each entry keeps its own copy of the nutrition, so editing a food later never changes past days.
@@ -75,12 +94,14 @@ Open the address in **Safari**, tap **Share → Add to Home Screen**, then open 
 
 ### Getting the new name and icon on an already-installed app
 
+The app is now called **Lifts**, with a grey barbell icon. Inside, your title says "<your name>'s Lifts" once you add your name in Settings → Profile.
+
 iOS keeps the name and icon an app had when you added it to the Home Screen. Everything inside the app updates by itself. To pick up a new name or icon without losing data:
 
 1. In the app, go to **Settings → Backup → Export** and save the file to Files / iCloud Drive.
 2. Press and hold the Home Screen icon, choose **Remove App**, then **Delete from Home Screen**.
 3. In **Safari**, open the app address, then tap **Share → Add to Home Screen**.
-4. Open the new icon, go to **Settings → Restore from a backup → Import**, and pick the file.
+4. Open the new icon. On the setup screen, under **Restore from a backup**, tap **Import** and pick the file.
 
 ### Updating
 
@@ -88,4 +109,8 @@ Push to the main branch and GitHub Actions rebuilds and redeploys automatically 
 
 ## Data format
 
-The export is JSON: `{ app: "gslp-tracker", schemaVersion: 2, exportedAt, settings, sessions, overrides, profile, weights, foods, diary, savedMeals }`. Every logged set is in `sessions[].entries[].sets[]`; every food entry (with its nutrition) is in `diary[]`. Older `schemaVersion: 1` backups still import; they restore your workouts and settings and leave your food diary, weigh-ins and profile as they are.
+The export is JSON: `{ app: "gslp-tracker", schemaVersion: 3, exportedAt, settings, plan, sessions, overrides, profile, weights, foods, diary, savedMeals }`.
+- Every logged set is in `sessions[].entries[].sets[]`. Own-plan sessions have `kind: "custom"` and the workout name, and each set stores its own `weightKg`.
+- Every food entry (with its nutrition) is in `diary[]`.
+
+`schemaVersion: 2` backups import with the GSLP preset. Older `schemaVersion: 1` backups still import too; they restore your workouts and settings and leave your food diary, weigh-ins and profile as they are.
