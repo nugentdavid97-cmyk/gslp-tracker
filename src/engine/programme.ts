@@ -122,14 +122,3 @@ export function applyPreset(s: Settings, preset: 'standard' | 'micro'): Settings
   return { ...s, exercises };
 }
 
-/** Which preset the settings currently match, if any. */
-export function currentPreset(s: Settings): 'standard' | 'micro' | 'custom' {
-  const eq = (id: ExerciseId) => JSON.stringify(s.exercises[id]);
-  for (const p of ['standard', 'micro'] as const) {
-    try {
-      const applied = applyPreset(s, p);
-      if ([...UPPER, ...LOWER, 'pulldown' as const].every((id) => eq(id) === JSON.stringify(applied.exercises[id]))) return p;
-    } catch { /* micro unavailable */ }
-  }
-  return 'custom';
-}
