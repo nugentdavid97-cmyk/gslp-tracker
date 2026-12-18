@@ -1,4 +1,4 @@
-import type { Settings } from '../engine';
+import type { DiaryEntry, Food, Profile, SavedMeal, Settings } from '../engine';
 import type { GslpDb } from './db';
 import { getMeta } from './repo';
 import { BackupSchema, type BackupFile } from './schema';
@@ -22,7 +22,13 @@ export async function buildExport(db: GslpDb): Promise<BuiltExport> {
   const sessions = await db.sessions.orderBy('startedAt').toArray();
   const overrides = await db.overrides.orderBy('at').toArray();
   const exportedAt = new Date().toISOString();
-  const file = { app: 'gslp-tracker', schemaVersion: 1, exportedAt, settings: meta.settings, sessions, overrides };
+  const [weights, foods, diary, savedMeals] = await Promise.all([
+    db.weights.orderBy('date').toArray(), db.foods.toArray(), db.diary.orderBy('date').toArray(), db.savedMeals.toArray(),
+  ]);
+  const file = {
+    app: 'gslp-tracker', schemaVersion: 2, exportedAt, settings: meta.settings, sessions, overrides,
+    ...(meta.profile ? { profile: meta.profile } : {}), weights, foods, diary, savedMeals,
+  };
   const check = BackupSchema.safeParse(file);
   if (!check.success) throw new BackupError(`Your data has a value that couldn't be restored (${describe(check.error.issues[0])}). Fix it in Settings first.`);
   return { text: JSON.stringify(file, null, 2), exportedAt, finishedCount: sessions.filter((s) => s.status === 'finished').length };
@@ -46,13 +52,21 @@ export async function importData(db: GslpDb, text: string): Promise<void> {
   const parsed = BackupSchema.safeParse(raw);
   if (!parsed.success) throw new BackupError(`That isn't a GSLP Tracker backup (${describe(parsed.error.issues[0])}).`);
   const data = parsed.data;
-  await db.transaction('rw', db.meta, db.sessions, db.overrides, async () => {
-    await Promise.all([db.meta.clear(), db.sessions.clear(), db.overrides.clear()]);
+  const tables = [db.meta, db.sessions, db.overrides, db.weights, db.foods, db.diary, db.savedMeals];
+  await db.transaction('rw', tables, async () => {
+    await Promise.all(tables.map((tb) => tb.clear()));
     await db.meta.put({
       id: 'meta', settings: data.settings as Settings, lastExportAt: data.exportedAt,
       finishedAtLastExport: data.sessions.filter((s) => s.status === 'finished').length,
+      ...(data.schemaVersion === 2 && data.profile ? { profile: data.profile as Profile } : {}),
     });
     await db.sessions.bulkPut(data.sessions);
     await db.overrides.bulkPut(data.overrides);
+    if (data.schemaVersion === 2) {
+      await db.weights.bulkPut(data.weights);
+      await db.foods.bulkPut(data.foods as Food[]);
+      await db.diary.bulkPut(data.diary as DiaryEntry[]);
+      await db.savedMeals.bulkPut(data.savedMeals as SavedMeal[]);
+    }
   });
 }

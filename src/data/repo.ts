@@ -1,6 +1,6 @@
-import type { ExerciseLog, Override, Session, Settings } from '../engine';
+import type { DiaryEntry, ExerciseLog, Food, Meal, Override, Profile, SavedMeal, Session, Settings } from '../engine';
 import type { GslpDb, Meta } from './db';
-import { SettingsSchema } from './schema';
+import { FoodSchema, DiaryEntrySchema, ProfileSchema, SavedMealSchema, SettingsSchema, WeighInSchema } from './schema';
 
 export class SettingsError extends Error {
   constructor(message: string) { super(message); this.name = 'SettingsError'; }
@@ -57,4 +57,63 @@ export async function requestPersistence(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export class DataError extends Error {
+  constructor(message: string) { super(message); this.name = 'DataError'; }
+}
+
+function check<T>(schema: { safeParse: (v: unknown) => { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } } }, v: T, what: string): T {
+  const r = schema.safeParse(v);
+  if (!r.success) {
+    const i = r.error!.issues[0];
+    throw new DataError(`Invalid ${what}: ${i.path.map(String).join('.') || 'value'} — ${i.message}`);
+  }
+  return v;
+}
+
+export async function logWeight(db: GslpDb, date: string, kg: number): Promise<void> {
+  await db.weights.put(check(WeighInSchema, { date, kg }, 'weight'));
+}
+export const deleteWeight = (db: GslpDb, date: string): Promise<void> => db.weights.delete(date);
+
+export async function saveProfile(db: GslpDb, profile: Profile): Promise<void> {
+  check(ProfileSchema, profile, 'profile');
+  await db.transaction('rw', db.meta, async () => {
+    const meta = await getMeta(db);
+    if (!meta) throw new DataError('Set your starting weights first.');
+    await db.meta.put({ ...meta, profile });
+  });
+}
+
+export async function putFood(db: GslpDb, f: Food): Promise<void> { await db.foods.put(check(FoodSchema, f, 'food')); }
+export const deleteFood = (db: GslpDb, id: string): Promise<void> => db.foods.delete(id);
+export const findFoodByBarcode = (db: GslpDb, code: string): Promise<Food | undefined> =>
+  db.foods.where('barcode').equals(code).first();
+
+export async function addEntries(db: GslpDb, entries: DiaryEntry[]): Promise<void> {
+  entries.forEach((e) => check(DiaryEntrySchema, e, 'diary entry'));
+  await db.diary.bulkPut(entries);
+}
+export async function putDiaryEntry(db: GslpDb, e: DiaryEntry): Promise<void> {
+  await db.diary.put(check(DiaryEntrySchema, e, 'diary entry'));
+}
+export const deleteDiaryEntry = (db: GslpDb, id: string): Promise<void> => db.diary.delete(id);
+
+export async function putSavedMeal(db: GslpDb, m: SavedMeal): Promise<void> {
+  await db.savedMeals.put(check(SavedMealSchema, m, 'saved meal'));
+}
+export const deleteSavedMeal = (db: GslpDb, id: string): Promise<void> => db.savedMeals.delete(id);
+
+/** Add every item of a saved meal to a day's meal, keeping each item's nutrition snapshot. */
+export async function addSavedMeal(db: GslpDb, m: SavedMeal, date: string, meal: Meal, newId: () => string, now: string): Promise<void> {
+  await addEntries(db, m.items.map((item) => ({ ...item, id: newId(), date, meal, createdAt: now })));
+}
+
+/** Copy one meal's entries to another day (same meal), as new entries with the same snapshots. */
+export async function copyMeal(db: GslpDb, fromDate: string, meal: Meal, toDate: string, newId: () => string, now: string): Promise<void> {
+  await db.transaction('rw', db.diary, async () => {
+    const src = (await db.diary.where('date').equals(fromDate).toArray()).filter((e) => e.meal === meal);
+    await db.diary.bulkPut(src.map((e) => ({ ...e, id: newId(), date: toDate, createdAt: now })));
+  });
 }
