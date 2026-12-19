@@ -102,6 +102,13 @@ const nutrition = {
   weights: z.array(WeighInSchema), foods: z.array(FoodSchema), diary: z.array(DiaryEntrySchema), savedMeals: z.array(SavedMealSchema),
 };
 const BackupV2 = z.object({ ...common, ...nutrition, schemaVersion: z.literal(2) });
-const BackupV3 = z.object({ ...common, ...nutrition, schemaVersion: z.literal(3), plan: PlanSchema });
+/** Largest photo accepted from a backup (decoded). Photos the app makes are ~200 KB. */
+export const MAX_PHOTO_BYTES = 2_000_000;
+export const PhotoBackupSchema = z.object({
+  date: day, width: z.number().int().min(1).max(10000), height: z.number().int().min(1).max(10000), addedAt: z.string(),
+  // base64 JPEG: starts "/9j/" (bytes FF D8 FF); 4 base64 characters hold 3 bytes.
+  data: z.string().regex(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/, 'must be a JPEG').refine((s) => s.length * 0.75 <= MAX_PHOTO_BYTES, 'photo too large'),
+});
+const BackupV3 = z.object({ ...common, ...nutrition, schemaVersion: z.literal(3), plan: PlanSchema, photos: z.array(PhotoBackupSchema).optional() });
 export const BackupSchema = z.discriminatedUnion('schemaVersion', [BackupV1, BackupV2, BackupV3]);
 export type BackupFile = z.infer<typeof BackupSchema>;

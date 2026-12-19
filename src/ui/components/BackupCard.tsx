@@ -1,14 +1,20 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useRef, useState } from 'react';
-import { BackupError, buildExport, importData, markExported } from '../../data/backup';
+import { BackupError, buildExport, importData, markExported, photosSize } from '../../data/backup';
 import { db } from '../../data/db';
 
 export default function BackupCard({ canExport, onImported }: { canExport: boolean; onImported: () => void }) {
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [withPhotos, setWithPhotos] = useState(false);
+  const photos = useLiveQuery(() => photosSize(db), []);
+  // Photos travel as base64 text: about 4/3 of their stored size.
+  const mb = photos ? (photos.bytes * 4) / 3 / 1e6 : 0;
+  const sizeText = mb < 1 ? 'under 1 MB' : `about ${Math.round(mb)} MB`;
 
   const doExport = async () => {
     try {
-      const built = await buildExport(db);
+      const built = await buildExport(db, { includePhotos: withPhotos && (photos?.count ?? 0) > 0 });
       const name = `gslp-backup-${new Date().toISOString().slice(0, 10)}.json`;
       const file = new File([built.text], name, { type: 'application/json' });
       if (navigator.canShare?.({ files: [file] })) {
@@ -54,6 +60,12 @@ export default function BackupCard({ canExport, onImported }: { canExport: boole
         {canExport && <button type="button" className="btn primary" onClick={doExport}>Export</button>}
         <button type="button" className="btn" onClick={() => fileRef.current?.click()}>Import</button>
       </div>
+      {canExport && photos && photos.count > 0 && (
+        <label className="check">
+          <input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} />
+          <span>Include photos <span className="muted small">({photos.count} photo{photos.count === 1 ? '' : 's'}, {sizeText})</span></span>
+        </label>
+      )}
       <input ref={fileRef} type="file" accept="application/json,.json" hidden aria-label="Backup file" onChange={(e) => doImport(e.target.files?.[0])} />
       {msg && <p className={msg.error ? 'error' : 'muted small'}>{msg.text}</p>}
     </section>

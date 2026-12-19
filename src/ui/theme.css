@@ -226,3 +226,5 @@ h1[tabindex='-1']:focus { outline: none; }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .compare select { width: 100%; }
 .btn.small { padding: 4px 10px; font-size: 13px; min-height: 32px; }
+label.check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
+label.check input[type='checkbox'] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }

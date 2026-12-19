@@ -95,6 +95,10 @@ export default function ProfileCard({ profile, trendKg, today }: { profile: Prof
             <div className="muted">{complete ? 'Log your weight on Home to see your targets.' : 'Fill in your details to see your targets.'}</div>
           )}
         </div>
+        <label className="check">
+          <input type="checkbox" checked={draft.showPhotos === true} onChange={(e) => set({ showPhotos: e.target.checked })} />
+          <span>Show photos <span className="muted small">— progress photos on the bodyweight chart. Off keeps them hidden if you hand your phone to someone.</span></span>
+        </label>
         <h3>Colour</h3>
         <ColourPicker value={draft.theme ?? 'red'} onChange={(theme) => { set({ theme }); applyTheme(theme); }} />
         <button type="button" className="btn primary" onClick={save}>Save profile</button>
