@@ -13,7 +13,16 @@ function describe(issue: { path: PropertyKey[]; message: string }): string {
   return `${issue.path.map(String).join('.') || 'file'}: ${issue.message}`;
 }
 
-export interface BuiltExport { text: string; exportedAt: string; finishedCount: number }
+export interface BuiltExport { text: string; exportedAt: string; finishedCount: number; includedPhotos?: boolean }
+
+/** Home asks for a backup once this many photos aren't in one. */
+export const PHOTO_BACKUP_EVERY = 5;
+
+/** Photos added (or replaced) since the last backup that included photos. Reads only the addedAt index. */
+export async function newPhotoCount(db: GslpDb): Promise<number> {
+  const since = (await getMeta(db))?.photosExportedAt;
+  return since ? db.photos.where('addedAt').above(since).count() : db.photos.count();
+}
 
 function toBase64(buf: ArrayBuffer): string {
   const b = new Uint8Array(buf);
@@ -73,14 +82,19 @@ export async function buildExport(db: GslpDb, opts: { includePhotos?: boolean } 
     if (p) parts.push(JSON.stringify({ date: p.date, width: p.width, height: p.height, addedAt: p.addedAt, data: toBase64(p.data) }));
   }
   const body = JSON.stringify(file, null, 2);
-  return { text: `${body.slice(0, body.lastIndexOf('}'))},\n  "photos": [${parts.join(',')}]\n}`, exportedAt, finishedCount };
+  return { text: `${body.slice(0, body.lastIndexOf('}'))},\n  "photos": [${parts.join(',')}]\n}`, exportedAt, finishedCount, includedPhotos: true };
 }
 
 /** Record that a built export was actually saved (resets the backup reminder). */
 export async function markExported(db: GslpDb, built: BuiltExport): Promise<void> {
   await db.transaction('rw', db.meta, async () => {
     const meta = await getMeta(db);
-    if (meta) await db.meta.put({ ...meta, lastExportAt: built.exportedAt, finishedAtLastExport: built.finishedCount });
+    if (meta) {
+      await db.meta.put({
+        ...meta, lastExportAt: built.exportedAt, finishedAtLastExport: built.finishedCount,
+        ...(built.includedPhotos ? { photosExportedAt: built.exportedAt } : {}),
+      });
+    }
   });
 }
 
@@ -97,7 +111,10 @@ export async function importData(db: GslpDb, text: string): Promise<void> {
   const tables = [db.meta, db.sessions, db.overrides, db.weights, db.foods, db.diary, db.savedMeals];
   await db.transaction('rw', [...tables, db.photos, db.recipes], async () => {
     // An old (v1) backup has no food or bodyweight data: keep what's on the phone rather than wiping it.
-    const keepProfile = data.schemaVersion === 1 ? (await getMeta(db))?.profile : undefined;
+    const before = await getMeta(db);
+    const keepProfile = data.schemaVersion === 1 ? before?.profile : undefined;
+    // Photos restored from this file are backed up already; photos kept from the phone keep their old state.
+    const photosExportedAt = data.schemaVersion === 3 && data.photos ? data.exportedAt : before?.photosExportedAt;
     const toClear = data.schemaVersion === 1 ? [db.meta, db.sessions, db.overrides] : tables;
     await Promise.all(toClear.map((tb) => tb.clear()));
     await db.meta.put({
@@ -107,6 +124,7 @@ export async function importData(db: GslpDb, text: string): Promise<void> {
       ...(data.schemaVersion !== 1 && data.profile ? { profile: data.profile as Profile } : {}),
       plan: data.schemaVersion === 3 ? (data.plan as PlanConfig) : defaultPlan(),
       ...(data.schemaVersion === 3 && data.weeklyTarget ? { weeklyTarget: data.weeklyTarget } : {}),
+      ...(photosExportedAt ? { photosExportedAt } : {}),
     });
     await db.sessions.bulkPut(data.sessions as Session[]);
     await db.overrides.bulkPut(data.overrides);

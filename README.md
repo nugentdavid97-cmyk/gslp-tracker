@@ -38,12 +38,13 @@ Their data stays on their phone, completely separate from yours. There are no ac
    - Each exercise starts at what you last lifted. − / + move by a plate step (barbell), through your dumbbell sizes, or 2.5 kg; you can also type the weight.
    - The first time you do an exercise, enter a weight before logging a set. Bodyweight exercises count added weight, so 0 means bodyweight only.
    - *+* adds a set. There's no automatic progression: you decide when to go up.
-5. **History:** tap any workout to fix a typo. Weights after it are recalculated.
+5. **History:** tap any workout to fix a typo. Weights after it are recalculated. At the top, your **streak** counts weeks in a row (Monday to Sunday) with at least your target number of workouts (Settings → *Workouts per week*, default 3); the current week never breaks it before Sunday is over. The **calendar** marks workout days (tap one to open it) and weigh-in days.
 6. **Progress:** pick any lift you've logged to see its working-weight chart (amber ▲ marks deloads), its estimated one-rep max (Epley) and its records: heaviest weight, best estimated 1RM and most reps at each weight. Touch a chart to read individual workouts; *Show data* lists every point. The **Bodyweight** chip shows your weigh-ins with a smoothed trend line.
 7. **Bodyweight:** tap *Log weight* on Home (one weigh-in per day; logging again replaces it). The trend (an exponentially smoothed average) is what the calorie maths uses, so one salty meal doesn't move your target.
 8. **Calorie and protein targets:** fill in Settings → *Profile & targets* (sex, date of birth, height, activity, weekly loss rate, protein per kg). Calories come from the Mifflin-St Jeor formula × your activity level, minus the deficit for your loss rate (7,700 kcal per kg), and are never set below your BMR. Protein defaults to 1.2 g per kg of trend weight. It's an estimate, not medical advice.
 9. **Progress photos:** in *Log weight*, tap **Add photo** to take one or pick one from your library. It's tied to that day's weigh-in, shrunk on the phone (about 200 KB) and never leaves it. Photos are hidden until you turn on **Show photos** in Settings → *Profile & targets*. Then the Bodyweight chart rings check-ins that have a photo: touch near one and tap *View photo*, or use the View buttons under *Show data*. **Compare photos** puts two side by side with the weight change between them.
-10. **Food:** each day has Breakfast, Lunch, Dinner and Snacks. *+ Add food* offers Recent, **Scan** (barcode), **Search** (Open Food Facts), My foods, Saved meals and Quick add. Tap an entry to change the amount or delete it; a meal's ⋯ menu saves it as a meal, copies it to another day or clears it. Each entry keeps its own copy of the nutrition, so editing a food later never changes past days.
+10. **Recipes:** in *+ Add food* → My foods, tap **New recipe**. Add each ingredient as you weighed it raw, then weigh the whole cooked dish (without the pot) and enter that. The recipe becomes a food you log by grams, like any other. *Edit* changes it for future logs only; days already logged keep what they had.
+11. **Food:** each day has Breakfast, Lunch, Dinner and Snacks. *+ Add food* offers Recent, **Scan** (barcode), **Search** (Open Food Facts), My foods, Saved meals and Quick add. Tap an entry to change the amount or delete it; a meal's ⋯ menu saves it as a meal, copies it to another day or clears it. Each entry keeps its own copy of the nutrition, so editing a food later never changes past days.
 
 ### iPhone limitations
 
@@ -55,7 +56,7 @@ Their data stays on their phone, completely separate from yours. There are no ac
 
 Settings → Backup → **Export** opens the share sheet. Choose *Save to Files* and put it in iCloud Drive. Home reminds you after every 10 workouts without a backup.
 
-Photos are left out unless you tick **Include photos** (it shows roughly how big the file will be). A backup without photos restores everything else and keeps the photos already on the phone.
+Home reminds you once 5 photos aren't in a backup. Photos are left out unless you tick **Include photos** (it shows roughly how big the file will be). A backup without photos restores everything else and keeps the photos already on the phone.
 
 **Import** replaces all data on the phone with the backup file. Files that aren't valid backups are rejected and nothing is changed.
 
@@ -112,7 +113,7 @@ Push to the main branch and GitHub Actions rebuilds and redeploys automatically 
 
 ## Data format
 
-The export is JSON: `{ app: "gslp-tracker", schemaVersion: 3, exportedAt, settings, plan, sessions, overrides, profile, weights, foods, diary, savedMeals, photos? }`.
+The export is JSON: `{ app: "gslp-tracker", schemaVersion: 3, exportedAt, settings, plan, sessions, overrides, profile, weights, foods, diary, savedMeals, recipes, weeklyTarget?, photos? }`.
 - `photos` (only when included) is `[{ date, width, height, addedAt, data }]`, with `data` a base64 JPEG.
 - Every logged set is in `sessions[].entries[].sets[]`. Own-plan sessions have `kind: "custom"` and the workout name, and each set stores its own `weightKg`.
 - Every food entry (with its nutrition) is in `diary[]`.

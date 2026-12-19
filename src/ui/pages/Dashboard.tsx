@@ -1,4 +1,6 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
+import { newPhotoCount, PHOTO_BACKUP_EVERY } from '../../data/backup';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { db } from '../../data/db';
 import { startSession } from '../../data/repo';
@@ -14,6 +16,7 @@ const BACKUP_EVERY = 10;
 
 export default function Dashboard() {
   const { ready, settings, derived, sessions, meta, nextSlot, inProgress, targets, todayTotals, profile, weights, trendKg, today, plan } = useAppData();
+  const newPhotos = useLiveQuery(() => newPhotoCount(db), []) ?? 0;
   const navigate = useNavigate();
   const [starting, setStarting] = useState(false);
 
@@ -49,6 +52,13 @@ export default function Dashboard() {
         <Link to="/settings" className="banner" style={{ textDecoration: 'none' }}>
           {sinceBackup} workouts since your last backup — tap to back up in Settings.
         </Link>
+      )}
+
+      {newPhotos >= PHOTO_BACKUP_EVERY && (
+        <div className="banner">
+          {newPhotos} photos aren&apos;t in a backup. Export with <em>Include photos</em> ticked.{' '}
+          <Link to="/settings">Back up photos</Link>
+        </div>
       )}
 
       <TodayCard targets={targets} todayTotals={todayTotals} profile={profile} />
