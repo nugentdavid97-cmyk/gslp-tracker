@@ -1,24 +1,33 @@
 import { useState } from 'react';
-import { db } from '../../data/db';
-import { logWeight } from '../../data/repo';
+import { db, type NewPhoto, type Photo } from '../../data/db';
+import { logWeightWithPhoto } from '../../data/repo';
 import { fmtBodyweight, type BodyweightUnit, type TrendPoint } from '../../engine';
 import { fmtDay } from '../format';
 import BodyweightInput from './BodyweightInput';
+import PhotoPicker from './PhotoPicker';
 import Sheet from './Sheet';
 
-export default function LogWeight({ weights, trendKg, today, unit = 'kg' }: {
-  weights: TrendPoint[]; trendKg: number | null; today: string; unit?: BodyweightUnit;
+export default function LogWeight({ weights, trendKg, today, unit = 'kg', showPhotos = false }: {
+  weights: TrendPoint[]; trendKg: number | null; today: string; unit?: BodyweightUnit; showPhotos?: boolean;
 }) {
+  const [existing, setExisting] = useState<Photo | undefined>(undefined);
+  const [photo, setPhoto] = useState<NewPhoto | null | undefined>(undefined);
+  const [preparing, setPreparing] = useState(false);
   const [open, setOpen] = useState(false);
   const [kg, setKg] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const last = weights.at(-1);
 
-  const show = () => { setKg(last ? last.kg : null); setError(null); setOpen(true); };
+  const show = async () => {
+    setKg(last ? last.kg : null); setError(null); setPhoto(undefined);
+    // Only offer to keep/remove a photo whose weigh-in is today's.
+    setExisting(last?.date === today ? await db.photos.get(today) : undefined);
+    setOpen(true);
+  };
   const save = async () => {
     if (kg === null) return;
     try {
-      await logWeight(db, today, kg);
+      await logWeightWithPhoto(db, today, kg, photo);
       setOpen(false);
     } catch (e) {
       setError((e as Error).message);
@@ -41,10 +50,11 @@ export default function LogWeight({ weights, trendKg, today, unit = 'kg' }: {
         <Sheet title="Log weight" onClose={() => setOpen(false)}>
           <BodyweightInput unit={unit} initialKg={last ? last.kg : null} onChange={setKg} autoFocus />
           <p className="muted small">Saved for {fmtDay(today)}. Logging again today replaces it.</p>
+          <PhotoPicker existing={existing} value={photo} onChange={setPhoto} onBusy={setPreparing} show={showPhotos} dayLabel={fmtDay(today)} />
           {error && <p className="error">{error}</p>}
           <div className="row">
             <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>
-            <button type="button" className="btn primary" disabled={kg === null} onClick={save}>Save</button>
+            <button type="button" className="btn primary" disabled={kg === null || preparing} onClick={save}>Save</button>
           </div>
         </Sheet>
       )}

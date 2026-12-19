@@ -52,7 +52,7 @@ export default function Dashboard() {
       )}
 
       <TodayCard targets={targets} todayTotals={todayTotals} profile={profile} />
-      <LogWeight weights={weights} trendKg={trendKg} today={today} unit={profile.bodyweightUnit} />
+      <LogWeight weights={weights} trendKg={trendKg} today={today} unit={profile.bodyweightUnit} showPhotos={profile.showPhotos === true} />
 
       {own && <OwnPlanHero plan={plan} sessions={sessions} inProgress={inProgress && !isGslp(inProgress) ? inProgress : undefined} />}
       {!own && <section className="card hero">
