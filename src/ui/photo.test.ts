@@ -34,10 +34,26 @@ test('a big phone photo is decoded upright, shrunk and saved as JPEG', async () 
   expect(close).toHaveBeenCalled();
 });
 
+/** A stand-in for <img> decoding: loads with the given size, or fails when size is null. */
+const fakeImage = (size: { w: number; h: number } | null) => vi.stubGlobal('Image', class {
+  naturalWidth = size?.w ?? 0; naturalHeight = size?.h ?? 0;
+  onload: (() => void) | null = null; onerror: (() => void) | null = null;
+  set src(_: string) { setTimeout(() => (size ? this.onload?.() : this.onerror?.()), 0); }
+});
+
+test('if the fast decoder refuses a photo, ordinary image decoding is tried', async () => {
+  vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(new Error('unsupported option')));
+  fakeImage({ w: 4032, h: 3024 });
+  URL.createObjectURL = vi.fn(() => 'blob:x'); URL.revokeObjectURL = vi.fn();
+  const out = await shrinkPhoto(new File([new Uint8Array(10)], 'IMG_2.JPG', { type: 'image/jpeg' }));
+  expect(out).toMatchObject({ type: 'image/jpeg', width: 1280, height: 960 });
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
+});
+
 test('a file that cannot be read gives a friendly error', async () => {
   vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(new Error('bad')));
-  const img = vi.spyOn(globalThis, 'Image' as never);
-  void img;
+  fakeImage(null);
+  URL.createObjectURL = vi.fn(() => 'blob:x'); URL.revokeObjectURL = vi.fn();
   await expect(shrinkPhoto(new File(['nope'], 'x.txt', { type: 'text/plain' }))).rejects.toThrow(PhotoError);
   await expect(shrinkPhoto(new File(['nope'], 'x.txt', { type: 'text/plain' }))).rejects.toThrow(/couldn.t read that photo/i);
 });

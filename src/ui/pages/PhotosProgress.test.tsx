@@ -66,7 +66,7 @@ test('compare shows two photos and the weight change, in lb for stone', async ()
   await open();
   await userEvent.click(await screen.findByRole('button', { name: 'Compare photos' }));
   const cmp = screen.getByRole('dialog', { name: 'Compare photos' });
-  expect(await within(cmp).findAllByRole('img')).toHaveLength(2);
+  await waitFor(() => expect(within(cmp).getAllByRole('img')).toHaveLength(2));
   expect(within(cmp).getByText(/mon 26 jan vs mon 5 jan: −5\.5 lb/i)).toBeInTheDocument();
   await userEvent.selectOptions(within(cmp).getByLabelText('Right photo'), '2026-01-05');
   expect(within(cmp).getByText(/same day/i)).toBeInTheDocument();

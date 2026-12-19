@@ -17,13 +17,22 @@ type Decoded = { source: CanvasImageSource; width: number; height: number; done:
 
 async function decode(file: File): Promise<Decoded> {
   if (typeof createImageBitmap === 'function') {
-    // Applies the photo's EXIF rotation, so iPhone portraits stay upright.
-    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    return { source: bmp, width: bmp.width, height: bmp.height, done: () => bmp.close() };
+    try {
+      // Applies the photo's EXIF rotation, so iPhone portraits stay upright.
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      return { source: bmp, width: bmp.width, height: bmp.height, done: () => bmp.close() };
+    } catch {
+      // Some browsers refuse the option or the format here but can still show it as an <img> (which also rotates it).
+    }
   }
   const url = URL.createObjectURL(file);
   const img = new Image();
-  await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error('decode')); img.src = url; });
+  try {
+    await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error('decode')); img.src = url; });
+  } catch (e) {
+    URL.revokeObjectURL(url);
+    throw e;
+  }
   return { source: img, width: img.naturalWidth, height: img.naturalHeight, done: () => URL.revokeObjectURL(url) };
 }
 

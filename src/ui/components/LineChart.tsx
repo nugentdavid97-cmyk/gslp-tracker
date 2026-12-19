@@ -39,6 +39,10 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
   const gradId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
+  // A reading stays after the finger lifts, but not when the chart switches to different data (another lift).
+  const sig = `${label}|${points.map((p) => `${p.x}:${p.y}`).join(',')}`;
+  const [shownSig, setShownSig] = useState(sig);
+  if (shownSig !== sig) { setShownSig(sig); setHover(null); }
 
   if (points.length < 2) {
     return <p className="muted small chart-empty">{emptyText}</p>;
