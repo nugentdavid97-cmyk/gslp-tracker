@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { EXERCISES, gslpId, isGslp, liftName, slotInfo, type ExerciseLog } from '../../engine';
-import { fmtDate, fmtKg } from '../format';
+import { EXERCISES, gslpId, isGslp, liftName, slotInfo, weeklyStreak, type ExerciseLog } from '../../engine';
+import Calendar from '../components/Calendar';
+import { fmtDate, fmtKg, localDate } from '../format';
 import { useAppData } from '../useAppData';
 
 const repsText = (e: ExerciseLog) => e.sets.map((x) => x.reps ?? '–').join(', ');
@@ -11,11 +12,28 @@ const topKg = (e: ExerciseLog) => {
 };
 
 export default function History() {
-  const { ready, sessions, derived, plan } = useAppData();
+  const { ready, sessions, derived, plan, meta, weights, today } = useAppData();
   const finished = sessions.filter((s) => s.status === 'finished').reverse();
+  // A workout's day is the local date it was started.
+  const dayOf = (iso: string) => localDate(new Date(iso));
+  const workoutDays = new Map<string, string>();
+  for (const s of [...finished].reverse()) workoutDays.set(dayOf(s.startedAt), s.id); // oldest first: the latest wins
+  const target = meta?.weeklyTarget ?? 3;
+  const streak = weeklyStreak(finished.map((s) => dayOf(s.startedAt)), today, target);
+  const weeks = (n: number) => `${n} week${n === 1 ? '' : 's'}`;
+  const workoutsText = `${target} workout${target === 1 ? '' : 's'}`;
   return (
     <main className="page">
       <h1>History</h1>
+      {ready && (
+        <section className="card streak" aria-label="Streak">
+          {streak.current > 0
+            ? <p><strong className="num">{weeks(streak.current)}</strong> in a row hitting {workoutsText}</p>
+            : <p>Hit {workoutsText} this week to start a streak.</p>}
+          <p className="muted small num">This week: {streak.thisWeek} of {target}{streak.best > 0 ? ` · Best: ${weeks(streak.best)}` : ''}</p>
+        </section>
+      )}
+      {ready && <Calendar workouts={workoutDays} weighIns={new Set(weights.map((w) => w.date))} today={today} />}
       {ready && finished.length === 0 && <p className="muted">No workouts yet. Finished workouts show up here.</p>}
       {finished.map((s) => {
         if (!isGslp(s)) {

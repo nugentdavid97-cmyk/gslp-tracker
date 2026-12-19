@@ -59,6 +59,7 @@ export async function buildExport(db: GslpDb, opts: { includePhotos?: boolean } 
   const file = {
     app: 'gslp-tracker', schemaVersion: 3, exportedAt, settings: meta.settings, sessions, overrides, plan: meta.plan ?? defaultPlan(),
     ...(meta.profile ? { profile: meta.profile } : {}), weights, foods, diary, savedMeals, recipes,
+    ...(meta.weeklyTarget ? { weeklyTarget: meta.weeklyTarget } : {}),
   };
   const check = BackupSchema.safeParse(file);
   if (!check.success) throw new BackupError(`Your data has a value that couldn't be restored (${describe(check.error.issues[0])}). Fix it in Settings first.`);
@@ -105,6 +106,7 @@ export async function importData(db: GslpDb, text: string): Promise<void> {
       finishedAtLastExport: data.sessions.filter((s) => s.status === 'finished').length,
       ...(data.schemaVersion !== 1 && data.profile ? { profile: data.profile as Profile } : {}),
       plan: data.schemaVersion === 3 ? (data.plan as PlanConfig) : defaultPlan(),
+      ...(data.schemaVersion === 3 && data.weeklyTarget ? { weeklyTarget: data.weeklyTarget } : {}),
     });
     await db.sessions.bulkPut(data.sessions as Session[]);
     await db.overrides.bulkPut(data.overrides);

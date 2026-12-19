@@ -8,6 +8,10 @@ export interface Meta {
   finishedAtLastExport: number;
   profile?: Profile;
   plan?: PlanConfig;
+  /** Workouts per week the streak counts toward (default 3). */
+  weeklyTarget?: number;
+  /** When the last backup that included photos was made (for the photo backup reminder). */
+  photosExportedAt?: string;
 }
 
 /** A progress photo, keyed by its weigh-in date. Image bytes are kept as an ArrayBuffer (more reliable than Blob in iOS IndexedDB). */

@@ -113,6 +113,6 @@ export const PhotoBackupSchema = z.object({
   // base64 JPEG: starts "/9j/" (bytes FF D8 FF); 4 base64 characters hold 3 bytes.
   data: z.string().regex(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/, 'must be a JPEG').refine((s) => s.length * 0.75 <= MAX_PHOTO_BYTES, 'photo too large'),
 });
-const BackupV3 = z.object({ ...common, ...nutrition, schemaVersion: z.literal(3), plan: PlanSchema, photos: z.array(PhotoBackupSchema).optional(), recipes: z.array(RecipeSchema).optional() });
+const BackupV3 = z.object({ ...common, ...nutrition, schemaVersion: z.literal(3), plan: PlanSchema, photos: z.array(PhotoBackupSchema).optional(), recipes: z.array(RecipeSchema).optional(), weeklyTarget: z.number().int().min(1).max(7).optional() });
 export const BackupSchema = z.discriminatedUnion('schemaVersion', [BackupV1, BackupV2, BackupV3]);
 export type BackupFile = z.infer<typeof BackupSchema>;

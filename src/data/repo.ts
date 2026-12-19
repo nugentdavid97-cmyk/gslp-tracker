@@ -170,6 +170,15 @@ export async function getPlan(db: GslpDb): Promise<PlanConfig> {
   return (await getMeta(db))?.plan ?? defaultPlan();
 }
 
+export async function setWeeklyTarget(db: GslpDb, n: number): Promise<void> {
+  if (!Number.isInteger(n) || n < 1 || n > 7) throw new DataError('Workouts per week must be 1 to 7.');
+  await db.transaction('rw', db.meta, async () => {
+    const meta = await getMeta(db);
+    if (!meta) throw new DataError('Finish setting up first.');
+    await db.meta.put({ ...meta, weeklyTarget: n });
+  });
+}
+
 export async function savePlan(db: GslpDb, plan: PlanConfig): Promise<void> {
   check(PlanSchema, plan, 'plan');
   await db.transaction('rw', db.meta, async () => {

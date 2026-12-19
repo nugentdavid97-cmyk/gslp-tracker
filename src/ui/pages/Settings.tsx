@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { db } from '../../data/db';
-import { addOverride, saveSettings, SettingsError } from '../../data/repo';
+import { addOverride, saveSettings, setWeeklyTarget, SettingsError } from '../../data/repo';
 import {
   applyPreset, currentPreset, defaultSettings, EXERCISE_IDS, EXERCISES, loadableWeights, microIncrementKg, rangeKg, smallestStepKg,
   type BarbellEquipment, type EquipmentId, type ExerciseId, type Settings as S,
@@ -25,7 +25,7 @@ function setEx(s: S, id: ExerciseId, patch: Partial<S['exercises'][ExerciseId]>)
 }
 
 export default function Settings() {
-  const { ready, settings, profile, trendKg, today, plan } = useAppData();
+  const { ready, settings, profile, trendKg, today, plan, meta } = useAppData();
   const gslp = plan.mode === 'gslp';
   const firstRun = ready && !settings;
   const [draft, setDraft] = useState<S | null>(null);
@@ -177,6 +177,17 @@ export default function Settings() {
 
       {settings && <ProfileCard key={gen} profile={profile} trendKg={trendKg} today={today} />}
       {settings && <PlanCard key={`plan-${gen}`} plan={plan} />}
+      {settings && (
+        <section className="card">
+          <label className="field">
+            <span>Workouts per week</span>
+            <select aria-label="Workouts per week" value={meta?.weeklyTarget ?? 3} onChange={(e) => void setWeeklyTarget(db, Number(e.target.value))}>
+              {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          <p className="muted small">Your streak on History counts weeks (Monday to Sunday) with at least this many workouts.</p>
+        </section>
+      )}
       {settings && gslp && <OverrideCard />}
       <BackupCard canExport={Boolean(settings)} onImported={onImported} />
     </main>

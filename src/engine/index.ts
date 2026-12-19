@@ -11,3 +11,4 @@ export * from './units';
 export * from './library';
 export * from './plan';
 export * from './recipes';
+export * from './streak';
