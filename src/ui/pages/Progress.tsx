@@ -1,9 +1,12 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
+import { db } from '../../data/db';
 import {
-  e1rmHistory, EXERCISE_IDS, EXERCISES, fmtBodyweight, isGslpLift, KG_PER_LB, kgToStLb, liftEquipment, liftName, records, weightHistory,
+  e1rmHistory, EXERCISE_IDS, EXERCISES, fmtBodyweight, fmtBodyweightChange, isGslpLift, kgToStLb, liftEquipment, liftName, records, weightHistory,
   type BodyweightUnit, type ExerciseId, type LiftId, type PlanConfig, type Session, type TrendPoint,
 } from '../../engine';
 import LineChart from '../components/LineChart';
+import { PhotoCompare, PhotoViewer } from '../components/PhotoViewer';
 import { fmtDate, fmtDay, fmtKg, shiftDate } from '../format';
 import { useAppData } from '../useAppData';
 
@@ -38,7 +41,7 @@ export default function Progress() {
     </div>
   );
   if (id === 'bodyweight') {
-    return <main className="page"><h1>Progress</h1>{chips}<Bodyweight weights={bodyweights} unit={profile.bodyweightUnit ?? 'kg'} /></main>;
+    return <main className="page"><h1>Progress</h1>{chips}<Bodyweight weights={bodyweights} unit={profile.bodyweightUnit ?? 'kg'} showPhotos={profile.showPhotos === true} /></main>;
   }
   const def = isGslpLift(id) ? EXERCISES[id] : null;
   const each = (def ? def.perDumbbell : liftEquipment(id, plan) === 'dumbbells') ? ' each' : '';
@@ -109,13 +112,16 @@ export default function Progress() {
 }
 
 /** A change in bodyweight: kg, or pounds when bodyweight is shown in stone. */
-const signed = (kg: number, unit: BodyweightUnit) => {
-  const n = Math.round((unit === 'st' ? kg / KG_PER_LB : kg) * 10) / 10;
-  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtKg(Math.abs(n))} ${unit === 'st' ? 'lb' : 'kg'}`;
-};
+const signed = fmtBodyweightChange;
 const stTick = (kg: number) => { const { st, lb } = kgToStLb(kg); return `${st} st ${Math.round(lb)}`; };
 
-function Bodyweight({ weights, unit }: { weights: TrendPoint[]; unit: BodyweightUnit }) {
+function Bodyweight({ weights, unit, showPhotos }: { weights: TrendPoint[]; unit: BodyweightUnit; showPhotos: boolean }) {
+  // Only the dates are read here; each photo is loaded when it is shown.
+  const photoDates = useLiveQuery(() => db.photos.toCollection().primaryKeys(), []) ?? [];
+  const withPhoto = new Set(photoDates);
+  const dates = weights.map((w) => w.date).filter((d) => withPhoto.has(d));
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [comparing, setComparing] = useState(false);
   const last = weights.at(-1);
   const weekAgo = last ? [...weights].reverse().find((w) => w.date <= shiftDate(last.date, -7)) : undefined;
   const ms = (day: string) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
@@ -140,9 +146,18 @@ function Bodyweight({ weights, unit }: { weights: TrendPoint[]; unit: Bodyweight
         <h3>Bodyweight</h3>
         <p className="muted small">The trend smooths out day-to-day water and food swings. Your calorie target uses it.</p>
         <LineChart label="Bodyweight" unit="kg" emptyText="Weigh in on a couple of days to see your trend"
-          points={weights.map((w) => ({ x: ms(w.date), y: w.kg }))} trend={weights.map((w) => w.trendKg)}
+          points={weights.map((w) => ({ x: ms(w.date), y: w.kg, photo: showPhotos && withPhoto.has(w.date) }))} trend={weights.map((w) => w.trendKg)}
+          {...(showPhotos && dates.length ? { onViewPhoto: (i: number) => setViewing(weights[i].date) } : {})}
           {...(unit === 'st' ? { format: (v: number) => fmtBodyweight(v, 'st'), tickFormat: stTick } : {})} />
+        {showPhotos && dates.length > 1 && <button type="button" className="btn" onClick={() => setComparing(true)}>Compare photos</button>}
+        {!showPhotos && dates.length > 0 && <p className="muted small">Progress photos are hidden — turn on Show photos in Settings.</p>}
       </section>
+      {showPhotos && viewing && !comparing && (
+        <PhotoViewer dates={dates} start={viewing} weights={weights} unit={unit} onClose={() => setViewing(null)} onCompare={() => setComparing(true)} />
+      )}
+      {showPhotos && comparing && dates.length > 1 && (
+        <PhotoCompare dates={dates} weights={weights} unit={unit} onClose={() => { setComparing(false); setViewing(null); }} />
+      )}
     </>
   );
 }

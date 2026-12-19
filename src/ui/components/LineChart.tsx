@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { fmtKg } from '../format';
 
-export interface ChartPoint { x: number; y: number; marker?: boolean }
+export interface ChartPoint { x: number; y: number; marker?: boolean; /** Has a progress photo. */ photo?: boolean }
 
 /** Round tick values (1/2/2.5/5 × 10^n steps) covering [min, max]. */
 export function niceTicks(min: number, max: number, count = 5): number[] {
@@ -30,10 +30,12 @@ interface Props {
   /** Optional smoothed values, one per point. Then the points are drawn as dots and the trend as the line. */
   trend?: number[];
   emptyText?: string;
+  /** Opens the photo of the point at this index (points with photo: true). */
+  onViewPhoto?: (index: number) => void;
 }
 
 /** Single-series line chart over time, with crosshair tooltip, deload markers and a table view. */
-export default function LineChart({ points, label, unit, markerLabel = 'Deload', trend, format, tickFormat = fmtKg, emptyText = 'Log a couple of workouts to see your progress' }: Props) {
+export default function LineChart({ points, label, unit, markerLabel = 'Deload', trend, format, tickFormat = fmtKg, emptyText = 'Log a couple of workouts to see your progress', onViewPhoto }: Props) {
   const gradId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -66,6 +68,7 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
   };
   const h = hover === null ? null : points[hover];
   const hasMarkers = points.some((p) => p.marker);
+  const hasPhotos = !!onViewPhoto && points.some((p) => p.photo);
 
   return (
     <figure className="chart">
@@ -73,6 +76,7 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
         <ul className="legend" aria-label="Legend">
           <li><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="var(--muted)" /></svg> Weigh-in</li>
           <li><svg width="16" height="10" aria-hidden="true"><line x1="1" x2="15" y1="5" y2="5" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" /></svg> Trend</li>
+          {hasPhotos && <li><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="var(--text)" strokeWidth="1.5" /></svg> Photo</li>}
         </ul>
       )}
       <svg
@@ -82,7 +86,8 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
         aria-label={`${label}: ${fmt(lineY(0))} to ${fmt(lastY)}${hasTrend ? ' (trend)' : ''}`}
         onPointerMove={onMove}
         onPointerDown={onMove}
-        onPointerLeave={() => setHover(null)}
+        // On a phone the finger lifting fires pointerleave: keep the readout so its buttons can be tapped.
+        onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHover(null); }}
         style={{ touchAction: 'pan-y' }}
       >
         <defs>
@@ -102,6 +107,9 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
         <path d={area} fill={`url(#${gradId})`} />
         {hasTrend && points.map((p) => (
           <circle key={`d${p.x}`} className="raw-dot" cx={sx(p.x)} cy={sy(p.y)} r={4} fill="var(--muted)" stroke="var(--surface)" strokeWidth={2} />
+        ))}
+        {hasPhotos && points.map((p) => p.photo && (
+          <circle key={`p${p.x}`} className="photo-dot" cx={sx(p.x)} cy={sy(p.y)} r={7.5} fill="none" stroke="var(--text)" strokeWidth={1.5} />
         ))}
         <path className="series-line" d={line} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {points.filter((p) => p.marker).map((p) => {
@@ -124,16 +132,17 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
         {h
           ? <span className="num"><strong>{fmt(h.y)}</strong>{hasTrend ? ` · trend ${fmt(lineY(hover as number))}` : ''} · {shortDate(h.x)}{h.marker ? ` · ${markerLabel}` : ''}</span>
           : <span className="muted">{hasTrend ? 'Touch the chart to see each weigh-in' : 'Touch the chart to see each workout'}</span>}
+        {h && hasPhotos && h.photo && <button type="button" className="btn small" onClick={() => onViewPhoto?.(hover as number)}>View photo</button>}
 
         {hasMarkers && <span className="muted"><span style={{ color: 'var(--warn)' }}>▲</span> {markerLabel}</span>}
       </figcaption>
       <details className="chart-data">
         <summary>Show data</summary>
         <table aria-label={label}>
-          <thead><tr><th scope="col">Date</th>{hasTrend ? <><th scope="col">Weigh-in</th><th scope="col">Trend</th></> : <th scope="col">{label}</th>}</tr></thead>
+          <thead><tr><th scope="col">Date</th>{hasTrend ? <><th scope="col">Weigh-in</th><th scope="col">Trend</th></> : <th scope="col">{label}</th>}{hasPhotos && <th scope="col">Photo</th>}</tr></thead>
           <tbody>
             {points.map((p) => (
-              <tr key={p.x}><td>{shortDate(p.x)}</td><td className="num">{fmt(p.y)}{p.marker ? ` (${markerLabel.toLowerCase()})` : ''}</td>{hasTrend && <td className="num">{fmt(trend[points.indexOf(p)])}</td>}</tr>
+              <tr key={p.x}><td>{shortDate(p.x)}</td><td className="num">{fmt(p.y)}{p.marker ? ` (${markerLabel.toLowerCase()})` : ''}</td>{hasTrend && <td className="num">{fmt(trend[points.indexOf(p)])}</td>}{hasPhotos && <td>{p.photo && <button type="button" className="btn small" aria-label={`View photo for ${shortDate(p.x)}`} onClick={() => onViewPhoto?.(points.indexOf(p))}>View</button>}</td>}</tr>
             ))}
           </tbody>
         </table>

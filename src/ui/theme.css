@@ -220,3 +220,9 @@ h1[tabindex='-1']:focus { outline: none; }
 .photo-picker { display: grid; gap: 8px; margin: 8px 0; }
 .photo-picker label.btn { position: relative; cursor: pointer; }
 .photo-thumb { width: 96px; height: 128px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.photo-frame { background: var(--bg); border-radius: 12px; overflow: hidden; aspect-ratio: 3 / 4; display: grid; place-items: center; }
+.photo-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.photo-info { margin: 10px 0; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.compare select { width: 100%; }
+.btn.small { padding: 4px 10px; font-size: 13px; min-height: 32px; }

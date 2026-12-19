@@ -25,3 +25,10 @@ export function appTitle(name: string | undefined): string {
   const n = name?.trim();
   return n ? `${n}'s Lifts` : 'Lifts';
 }
+
+/** A signed bodyweight change: "−2.5 kg", or in pounds for stone ("−5.5 lb") since a stone is too coarse. */
+export function fmtBodyweightChange(kg: number, unit: BodyweightUnit): string {
+  const n = Math.round((unit === 'st' ? kg / KG_PER_LB : kg) * 10) / 10;
+  const abs = Math.abs(n);
+  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Number.isInteger(abs) ? abs : abs.toFixed(1)} ${unit === 'st' ? 'lb' : 'kg'}`;
+}
