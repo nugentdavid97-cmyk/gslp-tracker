@@ -1,4 +1,4 @@
-import { defaultPlan, type DiaryEntry, type Food, type PlanConfig, type Profile, type SavedMeal, type Session, type Settings } from '../engine';
+import { defaultPlan, type Recipe, type DiaryEntry, type Food, type PlanConfig, type Profile, type SavedMeal, type Session, type Settings } from '../engine';
 import type { GslpDb } from './db';
 import { getMeta } from './repo';
 import { BackupSchema, type BackupFile } from './schema';
@@ -53,12 +53,12 @@ export async function buildExport(db: GslpDb, opts: { includePhotos?: boolean } 
   const sessions = await db.sessions.orderBy('startedAt').toArray();
   const overrides = await db.overrides.orderBy('at').toArray();
   const exportedAt = new Date().toISOString();
-  const [weights, foods, diary, savedMeals] = await Promise.all([
-    db.weights.orderBy('date').toArray(), db.foods.toArray(), db.diary.orderBy('date').toArray(), db.savedMeals.toArray(),
+  const [weights, foods, diary, savedMeals, recipes] = await Promise.all([
+    db.weights.orderBy('date').toArray(), db.foods.toArray(), db.diary.orderBy('date').toArray(), db.savedMeals.toArray(), db.recipes.toArray(),
   ]);
   const file = {
     app: 'gslp-tracker', schemaVersion: 3, exportedAt, settings: meta.settings, sessions, overrides, plan: meta.plan ?? defaultPlan(),
-    ...(meta.profile ? { profile: meta.profile } : {}), weights, foods, diary, savedMeals,
+    ...(meta.profile ? { profile: meta.profile } : {}), weights, foods, diary, savedMeals, recipes,
   };
   const check = BackupSchema.safeParse(file);
   if (!check.success) throw new BackupError(`Your data has a value that couldn't be restored (${describe(check.error.issues[0])}). Fix it in Settings first.`);
@@ -94,7 +94,7 @@ export async function importData(db: GslpDb, text: string): Promise<void> {
   if (!parsed.success) throw new BackupError(`That isn't a GSLP Tracker backup (${describe(parsed.error.issues[0])}).`);
   const data = parsed.data;
   const tables = [db.meta, db.sessions, db.overrides, db.weights, db.foods, db.diary, db.savedMeals];
-  await db.transaction('rw', [...tables, db.photos], async () => {
+  await db.transaction('rw', [...tables, db.photos, db.recipes], async () => {
     // An old (v1) backup has no food or bodyweight data: keep what's on the phone rather than wiping it.
     const keepProfile = data.schemaVersion === 1 ? (await getMeta(db))?.profile : undefined;
     const toClear = data.schemaVersion === 1 ? [db.meta, db.sessions, db.overrides] : tables;
@@ -113,6 +113,15 @@ export async function importData(db: GslpDb, text: string): Promise<void> {
       await db.foods.bulkPut(data.foods as Food[]);
       await db.diary.bulkPut(data.diary as DiaryEntry[]);
       await db.savedMeals.bulkPut(data.savedMeals as SavedMeal[]);
+    }
+    // Recipes: a backup with them replaces the phone's. One without keeps those whose food it restored
+    // (a v1 backup leaves foods alone, so it keeps them all).
+    if (data.schemaVersion === 3 && data.recipes) {
+      await db.recipes.clear();
+      await db.recipes.bulkPut(data.recipes as Recipe[]);
+    } else if (data.schemaVersion !== 1) {
+      const foodIds = new Set(data.foods.map((f) => f.id));
+      await db.recipes.filter((r) => !foodIds.has(r.foodId)).delete();
     }
     // A backup with photos replaces the phone's; one without keeps them. A photo needs its weigh-in.
     if (data.schemaVersion === 3 && data.photos) {

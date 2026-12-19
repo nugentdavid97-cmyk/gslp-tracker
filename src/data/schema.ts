@@ -80,7 +80,7 @@ export const FoodSchema = z.object({
   id: z.string().min(1), name: z.string().min(1), brand: z.string().optional(), barcode: z.string().optional(),
   basis: z.enum(['per100g', 'perServing']), kcal: grams, protein: grams, carbs: maybe, fat: maybe,
   servingG: z.number().finite().positive().optional(), servingLabel: z.string().optional(),
-  source: z.enum(['custom', 'off']), updatedAt: z.string(),
+  source: z.enum(['custom', 'off', 'recipe']), recipeId: z.string().optional(), updatedAt: z.string(),
 });
 
 const amount = z.object({ grams: grams.optional(), servings: grams.optional() });
@@ -94,6 +94,10 @@ export const DiaryEntrySchema = mealItem.extend({
   id: z.string().min(1), date: day, meal: z.enum(['breakfast', 'lunch', 'dinner', 'snacks']), createdAt: z.string(),
 });
 export const SavedMealSchema = z.object({ id: z.string().min(1), name: z.string().min(1), items: z.array(mealItem) });
+export const RecipeSchema = z.object({
+  id: z.string().min(1), name: z.string().trim().min(1).max(60), items: z.array(mealItem).min(1),
+  cookedG: z.number().finite().min(1).max(20000), foodId: z.string().min(1), updatedAt: z.string(),
+});
 
 const common = { app: z.literal('gslp-tracker'), exportedAt: z.string(), settings: SettingsSchema, sessions: z.array(session), overrides: z.array(override) };
 const BackupV1 = z.object({ ...common, schemaVersion: z.literal(1) });
@@ -109,6 +113,6 @@ export const PhotoBackupSchema = z.object({
   // base64 JPEG: starts "/9j/" (bytes FF D8 FF); 4 base64 characters hold 3 bytes.
   data: z.string().regex(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/, 'must be a JPEG').refine((s) => s.length * 0.75 <= MAX_PHOTO_BYTES, 'photo too large'),
 });
-const BackupV3 = z.object({ ...common, ...nutrition, schemaVersion: z.literal(3), plan: PlanSchema, photos: z.array(PhotoBackupSchema).optional() });
+const BackupV3 = z.object({ ...common, ...nutrition, schemaVersion: z.literal(3), plan: PlanSchema, photos: z.array(PhotoBackupSchema).optional(), recipes: z.array(RecipeSchema).optional() });
 export const BackupSchema = z.discriminatedUnion('schemaVersion', [BackupV1, BackupV2, BackupV3]);
 export type BackupFile = z.infer<typeof BackupSchema>;

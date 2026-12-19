@@ -1,6 +1,6 @@
-import { defaultPlan, type DiaryEntry, type ExerciseLog, type Food, type Meal, type Override, type PlanConfig, type Profile, type SavedMeal, type Session, type Settings, type WeighIn } from '../engine';
+import { defaultPlan, recipeFood, type Recipe, type DiaryEntry, type ExerciseLog, type Food, type Meal, type Override, type PlanConfig, type Profile, type SavedMeal, type Session, type Settings, type WeighIn } from '../engine';
 import type { GslpDb, Meta, NewPhoto } from './db';
-import { FoodSchema, DiaryEntrySchema, PlanSchema, ProfileSchema, SavedMealSchema, SettingsSchema, WeighInSchema } from './schema';
+import { FoodSchema, RecipeSchema, DiaryEntrySchema, PlanSchema, ProfileSchema, SavedMealSchema, SettingsSchema, WeighInSchema } from './schema';
 
 export class SettingsError extends Error {
   constructor(message: string) { super(message); this.name = 'SettingsError'; }
@@ -111,7 +111,31 @@ export async function saveProfile(db: GslpDb, profile: Profile): Promise<void> {
 }
 
 export async function putFood(db: GslpDb, f: Food): Promise<void> { await db.foods.put(check(FoodSchema, f, 'food')); }
-export const deleteFood = (db: GslpDb, id: string): Promise<void> => db.foods.delete(id);
+/** Deletes a food; if it's a recipe's food, the recipe goes too. */
+export async function deleteFood(db: GslpDb, id: string): Promise<void> {
+  await db.transaction('rw', db.foods, db.recipes, async () => {
+    await db.foods.delete(id);
+    await db.recipes.filter((x) => x.foodId === id).delete();
+  });
+}
+
+/** Saves a recipe and the per-100 g food it logs through, together. Logged entries are never changed. */
+export async function saveRecipe(db: GslpDb, recipe: Recipe, now: string): Promise<void> {
+  const r = check(RecipeSchema, { ...recipe, name: recipe.name.trim(), updatedAt: now }, 'recipe') as Recipe;
+  const food = check(FoodSchema, recipeFood(r, now), 'food');
+  await db.transaction('rw', db.foods, db.recipes, async () => {
+    await db.recipes.put(r);
+    await db.foods.put(food);
+  });
+}
+
+export async function deleteRecipe(db: GslpDb, id: string): Promise<void> {
+  await db.transaction('rw', db.foods, db.recipes, async () => {
+    const r = await db.recipes.get(id);
+    await db.recipes.delete(id);
+    if (r) await db.foods.delete(r.foodId);
+  });
+}
 export const findFoodByBarcode = (db: GslpDb, code: string): Promise<Food | undefined> =>
   db.foods.where('barcode').equals(code).first();
 

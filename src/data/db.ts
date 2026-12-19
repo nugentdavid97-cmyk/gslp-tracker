@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { DiaryEntry, Food, Override, PlanConfig, Profile, SavedMeal, Session, Settings, WeighIn } from '../engine';
+import type { DiaryEntry, Food, Override, PlanConfig, Profile, Recipe, SavedMeal, Session, Settings, WeighIn } from '../engine';
 
 export interface Meta {
   id: 'meta';
@@ -16,6 +16,7 @@ export type NewPhoto = Omit<Photo, 'date' | 'addedAt'>;
 
 export class GslpDb extends Dexie {
   photos!: Table<Photo, string>;
+  recipes!: Table<Recipe, string>;
   meta!: Table<Meta, string>;
   sessions!: Table<Session, string>;
   overrides!: Table<Override, string>;
@@ -31,6 +32,8 @@ export class GslpDb extends Dexie {
     this.version(2).stores({ weights: 'date', foods: 'id, barcode, name', diary: 'id, date', savedMeals: 'id' });
     // v3 only adds the photos store.
     this.version(3).stores({ photos: 'date' });
+    // v4 adds recipes and indexes photos by when they were added (for the backup reminder).
+    this.version(4).stores({ photos: 'date, addedAt', recipes: 'id' });
   }
 }
 

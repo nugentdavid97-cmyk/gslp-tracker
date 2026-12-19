@@ -79,7 +79,9 @@ export interface Food {
   fat: number | null;
   servingG?: number;
   servingLabel?: string;
-  source: 'custom' | 'off';
+  source: 'custom' | 'off' | 'recipe';
+  /** Set on the food a recipe logs through. */
+  recipeId?: string;
   updatedAt: string;
 }
 
