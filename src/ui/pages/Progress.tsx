@@ -29,7 +29,7 @@ export default function Progress() {
   const [picked, setId] = useState<LiftId | 'bodyweight' | null>(null);
   if (!ready) return <main className="page"><h1>Progress</h1></main>;
   const lifts = liftOrder(plan, sessions);
-  const id = picked ?? lifts[0] ?? 'bodyweight';
+  const id = picked ?? 'bodyweight';
   const chips = (
     <div className="chip-scroll" role="group" aria-label="Lift">
       <button type="button" className="chip-btn" aria-pressed={id === 'bodyweight'} onClick={() => setId('bodyweight')}>Bodyweight</button>
@@ -156,7 +156,7 @@ function Bodyweight({ weights, unit, showPhotos }: { weights: TrendPoint[]; unit
         <PhotoViewer dates={dates} start={viewing} weights={weights} unit={unit} onClose={() => setViewing(null)} onCompare={() => setComparing(true)} />
       )}
       {showPhotos && comparing && dates.length > 1 && (
-        <PhotoCompare dates={dates} weights={weights} unit={unit} onClose={() => { setComparing(false); setViewing(null); }} />
+        <PhotoCompare dates={dates} weights={weights} unit={unit} onClose={() => setComparing(false)} />
       )}
     </>
   );

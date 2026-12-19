@@ -28,11 +28,22 @@ function fromBase64(s: string): ArrayBuffer {
   return out.buffer;
 }
 
-/** How many photos there are and their stored size, for the export's "Include photos" switch. */
+/** Dates of photos that would go in a backup: only those with a weigh-in (a restore drops the rest). */
+async function exportablePhotoDates(db: GslpDb): Promise<string[]> {
+  const [photos, weights] = await Promise.all([db.photos.toCollection().primaryKeys(), db.weights.toCollection().primaryKeys()]);
+  const days = new Set(weights);
+  return photos.filter((d) => days.has(d));
+}
+
+/** How many photos a backup would include. Cheap: reads only keys. */
+export const photoCount = async (db: GslpDb): Promise<number> => (await exportablePhotoDates(db)).length;
+
+/** How many photos a backup would include and their stored size. Reads every photo, so only call it when asked. */
 export async function photosSize(db: GslpDb): Promise<{ count: number; bytes: number }> {
-  let count = 0, bytes = 0;
-  await db.photos.each((p) => { count++; bytes += p.data.byteLength; });
-  return { count, bytes };
+  const dates = await exportablePhotoDates(db);
+  let bytes = 0;
+  for (const d of dates) bytes += (await db.photos.get(d))?.data.byteLength ?? 0;
+  return { count: dates.length, bytes };
 }
 
 /** Build the backup file without recording anything. Refuses to build a file that could not be restored. */
@@ -48,13 +59,20 @@ export async function buildExport(db: GslpDb, opts: { includePhotos?: boolean } 
   const file = {
     app: 'gslp-tracker', schemaVersion: 3, exportedAt, settings: meta.settings, sessions, overrides, plan: meta.plan ?? defaultPlan(),
     ...(meta.profile ? { profile: meta.profile } : {}), weights, foods, diary, savedMeals,
-    ...(opts.includePhotos
-      ? { photos: (await db.photos.orderBy('date').toArray()).map((p) => ({ date: p.date, width: p.width, height: p.height, addedAt: p.addedAt, data: toBase64(p.data) })) }
-      : {}),
   };
   const check = BackupSchema.safeParse(file);
   if (!check.success) throw new BackupError(`Your data has a value that couldn't be restored (${describe(check.error.issues[0])}). Fix it in Settings first.`);
-  return { text: JSON.stringify(file, null, 2), exportedAt, finishedCount: sessions.filter((s) => s.status === 'finished').length };
+  const finishedCount = sessions.filter((s) => s.status === 'finished').length;
+  if (!opts.includePhotos) return { text: JSON.stringify(file, null, 2), exportedAt, finishedCount };
+  // Photos are added after the check (the app makes them, so they always pass) and encoded one at a time,
+  // so a big library isn't held in memory several times over.
+  const parts: string[] = [];
+  for (const d of await exportablePhotoDates(db)) {
+    const p = await db.photos.get(d);
+    if (p) parts.push(JSON.stringify({ date: p.date, width: p.width, height: p.height, addedAt: p.addedAt, data: toBase64(p.data) }));
+  }
+  const body = JSON.stringify(file, null, 2);
+  return { text: `${body.slice(0, body.lastIndexOf('}'))},\n  "photos": [${parts.join(',')}]\n}`, exportedAt, finishedCount };
 }
 
 /** Record that a built export was actually saved (resets the backup reminder). */

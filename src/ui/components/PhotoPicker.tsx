@@ -40,7 +40,7 @@ export default function PhotoPicker({ existing, value, onChange, onBusy, show, d
       <div className="row">
         <label className="btn">
           {current ? 'Replace photo' : 'Add photo'}
-          <input className="visually-hidden" type="file" accept="image/*" aria-label="Photo file"
+          <input className="visually-hidden" type="file" accept="image/*"
             onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
         {current && <button type="button" className="btn" onClick={() => onChange(existing ? null : undefined)}>Remove photo</button>}

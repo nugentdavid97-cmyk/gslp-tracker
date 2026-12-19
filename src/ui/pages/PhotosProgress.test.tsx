@@ -86,3 +86,18 @@ test('a photo can be removed from the viewer (tap twice), and photo URLs are let
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(revoked).toBe(made);
 });
+
+test('closing Compare opened from a photo goes back to that photo', async () => {
+  await show();
+  await open();
+  await userEvent.click(await screen.findByRole('button', { name: 'View photo for 26 Jan' }));
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Progress photo' })).getByRole('button', { name: 'Compare' }));
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Compare photos' })).getByRole('button', { name: 'Close' }));
+  const viewer = await screen.findByRole('dialog', { name: 'Progress photo' });
+  expect(await within(viewer).findByRole('img', { name: /mon 26 jan/i })).toBeInTheDocument();
+});
+
+test('Progress opens on Bodyweight', async () => {
+  render(<MemoryRouter><Progress /></MemoryRouter>);
+  expect(await screen.findByRole('button', { name: 'Bodyweight' })).toHaveAttribute('aria-pressed', 'true');
+});

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import { defaultSettings } from '../engine';
-import { buildExport, importData, photosSize } from './backup';
+import { buildExport, importData, photoCount, photosSize } from './backup';
 import { createDb, type GslpDb } from './db';
 import { logWeight, savePhoto, saveSettings } from './repo';
 
@@ -66,4 +66,12 @@ test('an older v3 backup without a photos field still imports', async () => {
 test('the size of the photos is estimated for the export switch', async () => {
   await savePhoto(db, '2026-01-12', pic(700));
   expect(await photosSize(db)).toEqual({ count: 2, bytes: 1000 });
+});
+
+test('photos kept without a weigh-in are not counted or exported', async () => {
+  await savePhoto(db, '2026-01-12', pic(700));
+  await db.weights.delete('2026-01-12'); // e.g. after restoring an older backup
+  expect(await photoCount(db)).toBe(1);
+  expect(await photosSize(db)).toEqual({ count: 1, bytes: 300 });
+  expect(JSON.parse((await buildExport(db, { includePhotos: true })).text).photos.map((p: { date: string }) => p.date)).toEqual(['2026-01-05']);
 });

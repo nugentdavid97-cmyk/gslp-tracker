@@ -13,6 +13,8 @@ export default function LogWeight({ weights, trendKg, today, unit = 'kg', showPh
   const [existing, setExisting] = useState<Photo | undefined>(undefined);
   const [photo, setPhoto] = useState<NewPhoto | null | undefined>(undefined);
   const [preparing, setPreparing] = useState(false);
+  // The day the sheet was opened for: saving after midnight still goes to the day it showed.
+  const [day, setDay] = useState(today);
   const [open, setOpen] = useState(false);
   const [kg, setKg] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,13 +23,14 @@ export default function LogWeight({ weights, trendKg, today, unit = 'kg', showPh
   const show = async () => {
     setKg(last ? last.kg : null); setError(null); setPhoto(undefined);
     // Only offer to keep/remove a photo whose weigh-in is today's.
+    setDay(today);
     setExisting(last?.date === today ? await db.photos.get(today) : undefined);
     setOpen(true);
   };
   const save = async () => {
     if (kg === null) return;
     try {
-      await logWeightWithPhoto(db, today, kg, photo);
+      await logWeightWithPhoto(db, day, kg, photo);
       setOpen(false);
     } catch (e) {
       setError((e as Error).message);
@@ -49,8 +52,8 @@ export default function LogWeight({ weights, trendKg, today, unit = 'kg', showPh
       {open && (
         <Sheet title="Log weight" onClose={() => setOpen(false)}>
           <BodyweightInput unit={unit} initialKg={last ? last.kg : null} onChange={setKg} autoFocus />
-          <p className="muted small">Saved for {fmtDay(today)}. Logging again today replaces it.</p>
-          <PhotoPicker existing={existing} value={photo} onChange={setPhoto} onBusy={setPreparing} show={showPhotos} dayLabel={fmtDay(today)} />
+          <p className="muted small">Saved for {fmtDay(day)}. Logging again that day replaces it.</p>
+          <PhotoPicker existing={existing} value={photo} onChange={setPhoto} onBusy={setPreparing} show={showPhotos} dayLabel={fmtDay(day)} />
           {error && <p className="error">{error}</p>}
           <div className="row">
             <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>

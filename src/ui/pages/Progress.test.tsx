@@ -25,10 +25,11 @@ beforeEach(async () => {
 
 const renderPage = () => render(<MemoryRouter><Progress /></MemoryRouter>);
 
-test('shows bench by default with its PRs', async () => {
+test('bench shows its PRs (lifts follow the Bodyweight chip)', async () => {
   renderPage();
   expect(await screen.findByRole('heading', { level: 1, name: 'Progress' })).toBeInTheDocument();
-  expect(await screen.findByRole('button', { name: 'Bench press' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await screen.findByRole('button', { name: 'Bodyweight' })).toHaveAttribute('aria-pressed', 'true');
+  await userEvent.click(await screen.findByRole('button', { name: 'Bench press' }));
   await waitFor(() => expect(screen.getByRole('group', { name: 'Heaviest' })).toHaveTextContent('65 kg'));
   expect(screen.getByRole('group', { name: 'Best estimated 1RM' })).toHaveTextContent('65 × 7');
   const table = screen.getByRole('table', { name: 'Most reps at each weight' });
@@ -53,10 +54,8 @@ test('bodyweight shows the trend and how it has changed', async () => {
   const { logWeight } = await import('../../data/repo');
   for (let d = 1; d <= 10; d++) await logWeight(db, `2026-02-${String(d).padStart(2, '0')}`, 141 - d * 0.2);
   renderPage();
-  const chips = await screen.findAllByRole('button', { pressed: false });
-  expect(chips[0]).toHaveTextContent('Bodyweight');
-  await userEvent.click(screen.getByRole('button', { name: 'Bodyweight' }));
-  expect(screen.getByRole('group', { name: 'Latest trend' })).toHaveTextContent('140.1 kg');
+  expect(await screen.findByRole('button', { name: 'Bodyweight' })).toHaveAttribute('aria-pressed', 'true');
+  await waitFor(() => expect(screen.getByRole('group', { name: 'Latest trend' })).toHaveTextContent('140.1 kg'));
   expect(screen.getByRole('group', { name: 'Last 7 days' })).toHaveTextContent('−0.6 kg');
   expect(screen.getByRole('group', { name: 'Since first weigh-in' })).toHaveTextContent('−0.7 kg');
   expect(screen.getByRole('img', { name: /Bodyweight/ })).toBeInTheDocument();

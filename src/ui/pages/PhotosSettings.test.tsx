@@ -29,5 +29,7 @@ test('the backup offers to include photos, with their size, only when there are 
   render(<MemoryRouter><Settings /></MemoryRouter>);
   const box = await screen.findByRole('checkbox', { name: /include photos/i });
   expect(box).not.toBeChecked();
-  expect(within(box.closest('label')!).getByText(/1 photo, about 2 MB/i)).toBeInTheDocument();
+  expect(within(box.closest('label')!).getByText(/1 photo/i)).toBeInTheDocument();
+  await userEvent.click(box);
+  expect(await within(box.closest('label')!).findByText(/1 photo, about 2 MB/i)).toBeInTheDocument();
 });

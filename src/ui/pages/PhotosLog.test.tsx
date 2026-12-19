@@ -33,7 +33,7 @@ const open = async () => {
 test('add a photo while logging weight; it is saved with the weigh-in', async () => {
   const sheet = await open();
   await userEvent.type(within(sheet).getByLabelText('Weight (kg)'), '80');
-  await userEvent.upload(within(sheet).getByLabelText('Photo file'), file('a.jpg'));
+  await userEvent.upload(within(sheet).getByLabelText(/add photo|replace photo/i), file('a.jpg'));
   expect(await within(sheet).findByRole('img', { name: /photo for/i })).toBeInTheDocument();
   await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
   await waitFor(async () => expect(await db.photos.get(today)).toMatchObject({ type: 'image/jpeg', width: 960 }));
@@ -43,7 +43,7 @@ test('add a photo while logging weight; it is saved with the weigh-in', async ()
 test('an unreadable photo says so and nothing is saved', async () => {
   const sheet = await open();
   await userEvent.type(within(sheet).getByLabelText('Weight (kg)'), '80');
-  await userEvent.upload(within(sheet).getByLabelText('Photo file'), file('bad.jpg'));
+  await userEvent.upload(within(sheet).getByLabelText(/add photo|replace photo/i), file('bad.jpg'));
   expect(await within(sheet).findByText(/couldn.t read that photo/i)).toBeInTheDocument();
   await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
   await waitFor(async () => expect(await db.weights.count()).toBe(1));
@@ -64,7 +64,27 @@ test("today's photo can be replaced or removed, and stays hidden while photos ar
   await logWeightWithPhoto(db, today, 80, { data: new Uint8Array([1]).buffer, type: 'image/jpeg', width: 10, height: 10 });
   sheet = await open();
   expect(await within(sheet).findByRole('img', { name: /photo for/i })).toBeInTheDocument();
-  await userEvent.upload(within(sheet).getByLabelText('Photo file'), file('replacement.jpg'));
+  await userEvent.upload(within(sheet).getByLabelText(/add photo|replace photo/i), file('replacement.jpg'));
   await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
   await waitFor(async () => expect(new Uint8Array((await db.photos.get(today))!.data)[2]).toBe('replacement.jpg'.length));
+});
+
+test('the photo button is announced as Add photo, or Replace photo when there is one', async () => {
+  const sheet = await open();
+  expect(within(sheet).getByLabelText('Add photo')).toHaveAccessibleName('Add photo');
+  await userEvent.upload(within(sheet).getByLabelText('Add photo'), file('a.jpg'));
+  expect(await within(sheet).findByLabelText('Replace photo')).toHaveAccessibleName('Replace photo');
+});
+
+test('a sheet opened before midnight saves to the day it showed, including removing its photo', async () => {
+  const { default: LogWeight } = await import('../components/LogWeight');
+  await logWeightWithPhoto(db, '2026-01-05', 80, { data: new Uint8Array([1]).buffer, type: 'image/jpeg', width: 10, height: 10 });
+  const weights = [{ date: '2026-01-05', kg: 80, trendKg: 80 }];
+  const { rerender } = render(<LogWeight weights={weights} trendKg={80} today="2026-01-05" />);
+  await userEvent.click(screen.getByRole('button', { name: 'Log weight' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove photo' }));
+  rerender(<LogWeight weights={weights} trendKg={80} today="2026-01-06" />);
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(async () => expect(await db.photos.count()).toBe(0));
+  expect(await db.weights.get('2026-01-06')).toBeUndefined();
 });
