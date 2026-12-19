@@ -10,7 +10,12 @@ export interface Meta {
   plan?: PlanConfig;
 }
 
+/** A progress photo, keyed by its weigh-in date. Image bytes are kept as an ArrayBuffer (more reliable than Blob in iOS IndexedDB). */
+export interface Photo { date: string; data: ArrayBuffer; type: string; width: number; height: number; addedAt: string }
+export type NewPhoto = Omit<Photo, 'date' | 'addedAt'>;
+
 export class GslpDb extends Dexie {
+  photos!: Table<Photo, string>;
   meta!: Table<Meta, string>;
   sessions!: Table<Session, string>;
   overrides!: Table<Override, string>;
@@ -24,6 +29,8 @@ export class GslpDb extends Dexie {
     this.version(1).stores({ meta: 'id', sessions: 'id, startedAt, status', overrides: 'id, at' });
     // v2 only adds stores; v1 data is untouched.
     this.version(2).stores({ weights: 'date', foods: 'id, barcode, name', diary: 'id, date', savedMeals: 'id' });
+    // v3 only adds the photos store.
+    this.version(3).stores({ photos: 'date' });
   }
 }
 

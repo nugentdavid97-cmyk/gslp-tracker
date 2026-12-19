@@ -1,5 +1,5 @@
 import { defaultPlan, type DiaryEntry, type ExerciseLog, type Food, type Meal, type Override, type PlanConfig, type Profile, type SavedMeal, type Session, type Settings, type WeighIn } from '../engine';
-import type { GslpDb, Meta } from './db';
+import type { GslpDb, Meta, NewPhoto } from './db';
 import { FoodSchema, DiaryEntrySchema, PlanSchema, ProfileSchema, SavedMealSchema, SettingsSchema, WeighInSchema } from './schema';
 
 export class SettingsError extends Error {
@@ -75,7 +75,31 @@ function check<T>(schema: { safeParse: (v: unknown) => { success: boolean; error
 export async function logWeight(db: GslpDb, date: string, kg: number): Promise<void> {
   await db.weights.put(check(WeighInSchema, { date, kg }, 'weight'));
 }
-export const deleteWeight = (db: GslpDb, date: string): Promise<void> => db.weights.delete(date);
+/** Deletes a weigh-in and its photo. */
+export async function deleteWeight(db: GslpDb, date: string): Promise<void> {
+  await db.transaction('rw', db.weights, db.photos, async () => {
+    await db.weights.delete(date);
+    await db.photos.delete(date);
+  });
+}
+
+export async function savePhoto(db: GslpDb, date: string, photo: NewPhoto): Promise<void> {
+  await db.transaction('rw', db.weights, db.photos, async () => {
+    if (!(await db.weights.get(date))) throw new DataError('A photo needs a weigh-in on the same day.');
+    await db.photos.put({ ...photo, date, addedAt: new Date().toISOString() });
+  });
+}
+export const deletePhoto = (db: GslpDb, date: string): Promise<void> => db.photos.delete(date);
+
+/** Save a day's weight and its photo together: a photo replaces, null removes, undefined keeps the existing one. */
+export async function logWeightWithPhoto(db: GslpDb, date: string, kg: number, photo: NewPhoto | null | undefined): Promise<void> {
+  check(WeighInSchema, { date, kg }, 'weight');
+  await db.transaction('rw', db.weights, db.photos, async () => {
+    await db.weights.put({ date, kg });
+    if (photo === null) await db.photos.delete(date);
+    else if (photo) await db.photos.put({ ...photo, date, addedAt: new Date().toISOString() });
+  });
+}
 
 export async function saveProfile(db: GslpDb, profile: Profile): Promise<void> {
   check(ProfileSchema, profile, 'profile');

@@ -15,6 +15,8 @@ export interface Profile {
   name?: string;
   theme?: ThemeId;
   bodyweightUnit?: 'kg' | 'st';
+  /** Progress photos are hidden unless this is on. */
+  showPhotos?: boolean;
   sex?: Sex;
   dob?: string;
   heightCm?: number;

@@ -67,6 +67,7 @@ export const ProfileSchema = z.object({
   name: z.string().trim().min(1).max(30).optional(),
   theme: z.enum(['red', 'orange', 'green', 'teal', 'blue', 'purple']).optional(),
   bodyweightUnit: z.enum(['kg', 'st']).optional(),
+  showPhotos: z.boolean().optional(),
   sex: z.enum(['male', 'female']).optional(),
   dob: day.optional(),
   heightCm: z.number().finite().min(100).max(250).optional(),
