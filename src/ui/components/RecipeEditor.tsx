@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { db } from '../../data/db';
 import { deleteRecipe, saveRecipe } from '../../data/repo';
 import { makeEntry, recipeTotals, type Amount, type Food, type MealItem } from '../../engine';
@@ -20,10 +20,14 @@ function resize(item: MealItem, qty: number): MealItem {
   };
 }
 
-function IngredientRow({ item, onChange, onRemove }: { item: MealItem; onChange: (i: MealItem) => void; onRemove: () => void }) {
+/** onChange gets null while the typed amount isn't usable (blank or 0). */
+function IngredientRow({ item, onChange, onRemove }: { item: MealItem; onChange: (i: MealItem | null) => void; onRemove: () => void }) {
   const qty = item.amount.grams ?? item.amount.servings ?? 0;
   const [text, setText] = useState(String(qty));
+  const n = parseNum(text);
+  const bad = n === null || n <= 0;
   return (
+    <>
     <div className="row food-row ingredient">
       <div className="grow">
         <div className="food-name">{item.name}</div>
@@ -31,10 +35,12 @@ function IngredientRow({ item, onChange, onRemove }: { item: MealItem; onChange:
       </div>
       {item.per
         ? <div className="ingredient-amt"><TextField label={`${item.name} amount (${unitOf(item.amount)})`} type="number" value={text}
-            onChange={(t) => { setText(t); const n = parseNum(t); if (n !== null && n > 0) onChange(resize(item, n)); }} /></div>
+            onChange={(t) => { setText(t); const v = parseNum(t); onChange(v !== null && v > 0 ? resize(item, v) : null); }} /></div>
         : <span className="muted small num">{qty} {unitOf(item.amount)}</span>}
       <button type="button" className="icon-btn" aria-label={`Remove ${item.name}`} onClick={onRemove}>×</button>
     </div>
+    {item.per && bad && <p className="error small" role="alert">Enter an amount for {item.name}.</p>}
+    </>
   );
 }
 
@@ -42,7 +48,8 @@ function IngredientRow({ item, onChange, onRemove }: { item: MealItem; onChange:
 export default function RecipeEditor({ recipeId, extraTabs, onClose }: { recipeId?: string; extraTabs: ExtraTab[]; onClose: () => void }) {
   const [loaded, setLoaded] = useState(!recipeId);
   const [name, setName] = useState('');
-  const [items, setItems] = useState<{ key: string; item: MealItem }[]>([]);
+  const [items, setItems] = useState<{ key: string; item: MealItem; bad?: boolean }[]>([]);
+  const saving = useRef(false);
   const [cooked, setCooked] = useState('');
   const [foodId, setFoodId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -64,7 +71,8 @@ export default function RecipeEditor({ recipeId, extraTabs, onClose }: { recipeI
   const total = recipeTotals(list);
   const cookedG = parseNum(cooked);
   const cookedOk = cookedG !== null && cookedG >= 1 && cookedG <= 20000;
-  const can = loaded && name.trim() !== '' && list.length > 0 && cookedOk;
+  const nameTooLong = name.trim().length > 60;
+  const can = loaded && name.trim() !== '' && !nameTooLong && list.length > 0 && cookedOk && !items.some((x) => x.bad);
 
   const addIngredient = (food: Food, amount: Amount) => {
     const { id: _i, date: _d, meal: _m, createdAt: _c, ...item } = makeEntry(food, amount, '', 'dinner', '', '');
@@ -72,12 +80,15 @@ export default function RecipeEditor({ recipeId, extraTabs, onClose }: { recipeI
     setPicking(false);
   };
   const save = async () => {
-    if (!can) return;
+    // A quick double tap must not make the recipe twice.
+    if (!can || saving.current) return;
+    saving.current = true;
     try {
       await saveRecipe(db, { id: recipeId ?? newId(), name, items: list, cookedG: cookedG as number, foodId: foodId ?? newId(), updatedAt: '' }, new Date().toISOString());
       onClose();
     } catch (e) {
       setError((e as Error).message);
+      saving.current = false;
     }
   };
   const remove = async () => {
@@ -90,12 +101,13 @@ export default function RecipeEditor({ recipeId, extraTabs, onClose }: { recipeI
     <Sheet title={recipeId ? 'Edit recipe' : 'New recipe'} onClose={onClose} full>
       <div className="stack">
         <TextField label="Recipe name" value={name} onChange={setName} />
+        {nameTooLong && <p className="error small" role="alert">Keep the name to 60 characters.</p>}
         <h3>Ingredients</h3>
         <p className="muted small">Add each ingredient as you weighed it before cooking.</p>
         <div className="list">
           {items.map(({ key, item }) => (
             <IngredientRow key={key} item={item}
-              onChange={(next) => setItems((xs) => xs.map((x) => (x.key === key ? { key, item: next } : x)))}
+              onChange={(next) => setItems((xs) => xs.map((x) => (x.key === key ? (next ? { key, item: next } : { ...x, bad: true }) : x)))}
               onRemove={() => setItems((xs) => xs.filter((x) => x.key !== key))} />
           ))}
         </div>

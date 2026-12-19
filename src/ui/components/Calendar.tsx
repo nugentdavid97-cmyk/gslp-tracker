@@ -34,17 +34,19 @@ export default function Calendar({ workouts, weighIns, today }: {
             const label = marks ? `${fmtDay(day)}: ${marks}` : fmtDay(day);
             const inner = (
               <>
-                <span className="cal-num">{Number(day.slice(8))}</span>
-                <span className="cal-dots">
+                <span className="cal-num" aria-hidden={id ? undefined : true}>{Number(day.slice(8))}</span>
+                {!id && <span className="visually-hidden">{label}</span>}
+                <span className="cal-dots" aria-hidden="true">
                   {id && <span className="dot workout" />}
                   {weighIns.has(day) && <span className="dot weigh" />}
                 </span>
               </>
             );
             const cls = `cal-day${day === today ? ' today' : ''}`;
+            const current = day === today ? ('date' as const) : undefined;
             return id
-              ? <button key={j} type="button" className={cls} aria-label={label} onClick={() => navigate(`/history/${id}`)}>{inner}</button>
-              : <span key={j} className={cls} aria-label={label}>{inner}</span>;
+              ? <button key={j} type="button" className={cls} aria-label={label} aria-current={current} onClick={() => navigate(`/history/${id}`)}>{inner}</button>
+              : <span key={j} className={cls} aria-current={current}>{inner}</span>;
           })}
         </div>
       ))}

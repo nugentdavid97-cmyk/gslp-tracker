@@ -71,3 +71,11 @@ test('upgrading keeps every store, photos included, and adds recipes', async () 
   expect(await up.photos.where('addedAt').above('2026-01-01').count()).toBe(1);
   expect(await up.recipes.count()).toBe(0);
 });
+
+test('restoring a v1 backup keeps the workouts-per-week target', async () => {
+  const { setWeeklyTarget } = await import('./repo');
+  await setWeeklyTarget(db, 5);
+  const v1 = { app: 'gslp-tracker', schemaVersion: 1, exportedAt: '2026-01-01T00:00:00Z', settings: defaultSettings(), sessions: [], overrides: [] };
+  await importData(db, JSON.stringify(v1));
+  expect((await db.meta.get('meta'))?.weeklyTarget).toBe(5);
+});

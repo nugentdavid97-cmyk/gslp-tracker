@@ -123,7 +123,9 @@ export async function importData(db: GslpDb, text: string): Promise<void> {
       finishedAtLastExport: data.sessions.filter((s) => s.status === 'finished').length,
       ...(data.schemaVersion !== 1 && data.profile ? { profile: data.profile as Profile } : {}),
       plan: data.schemaVersion === 3 ? (data.plan as PlanConfig) : defaultPlan(),
-      ...(data.schemaVersion === 3 && data.weeklyTarget ? { weeklyTarget: data.weeklyTarget } : {}),
+      // Older backups don't have the target: keep the phone's.
+      ...((data.schemaVersion === 3 && data.weeklyTarget) || before?.weeklyTarget
+        ? { weeklyTarget: (data.schemaVersion === 3 && data.weeklyTarget) || before?.weeklyTarget } : {}),
       ...(photosExportedAt ? { photosExportedAt } : {}),
     });
     await db.sessions.bulkPut(data.sessions as Session[]);

@@ -85,3 +85,34 @@ test('edit a recipe: change an amount and the cooked weight; then delete it with
   await waitFor(async () => expect(await db.recipes.count()).toBe(0));
   expect(await db.foods.get('f1')).toBeUndefined();
 });
+
+test('a quick double tap on Save makes one recipe', async () => {
+  const sheet = await myFoods();
+  await userEvent.click(within(sheet).getByRole('button', { name: 'New recipe' }));
+  const editor = screen.getByRole('dialog', { name: 'New recipe' });
+  await userEvent.type(within(editor).getByLabelText('Recipe name'), 'Chilli');
+  await addIngredient(editor, 'Rice', '400');
+  await userEvent.type(within(editor).getByLabelText('Cooked weight (g)'), '900');
+  const save = within(editor).getByRole('button', { name: 'Save recipe' });
+  save.click(); save.click();
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New recipe' })).not.toBeInTheDocument());
+  expect(await db.recipes.count()).toBe(1);
+  expect(await db.foods.where('name').equals('Chilli').count()).toBe(1);
+});
+
+test('a blank ingredient amount or an over-long name is explained and blocks saving', async () => {
+  await saveRecipe(db, { id: 'r1', name: 'Chilli', foodId: 'f1', cookedG: 2000, updatedAt: '', items: [
+    { name: 'Beef mince', foodId: 'mince', amount: { grams: 500 }, kcal: 1250, protein: 130, carbs: 0, fat: 75, per: { kcal: 2.5, protein: 0.26, carbs: 0, fat: 0.15 } },
+  ] }, 'now');
+  const sheet = await myFoods();
+  await userEvent.click(await within(sheet).findByRole('button', { name: 'Edit recipe Chilli' }));
+  const editor = await screen.findByRole('dialog', { name: 'Edit recipe' });
+  await userEvent.clear(await within(editor).findByLabelText('Beef mince amount (g)'));
+  expect(within(editor).getByText(/enter an amount for beef mince/i)).toBeInTheDocument();
+  expect(within(editor).getByRole('button', { name: 'Save recipe' })).toBeDisabled();
+  await userEvent.type(within(editor).getByLabelText('Beef mince amount (g)'), '400');
+  expect(within(editor).getByRole('button', { name: 'Save recipe' })).toBeEnabled();
+  await userEvent.type(within(editor).getByLabelText('Recipe name'), ' with extra beans, peppers, onions and a bit of chocolate');
+  expect(within(editor).getByText(/60 characters/i)).toBeInTheDocument();
+  expect(within(editor).getByRole('button', { name: 'Save recipe' })).toBeDisabled();
+});

@@ -40,8 +40,9 @@ test('the calendar marks workout and weigh-in days; tapping a workout day opens 
   const cal = await screen.findByRole('region', { name: 'Calendar' });
   expect(within(cal).getByRole('heading', { name: 'December 2026' })).toBeInTheDocument();
   expect(await within(cal).findByRole('button', { name: 'Wed 23 Dec: workout, weigh-in' })).toBeInTheDocument();
-  expect(within(cal).getByLabelText('Sun 20 Dec: weigh-in')).toBeInTheDocument();
-  expect(within(cal).getByLabelText('Thu 24 Dec')).toBeInTheDocument();
+  expect(within(cal).getByText('Sun 20 Dec: weigh-in')).toHaveClass('visually-hidden');
+  expect(within(cal).getByText('Thu 24 Dec')).toHaveClass('visually-hidden');
+  expect(within(cal).getByRole('button', { name: 'Wed 23 Dec: workout, weigh-in' })).toHaveAttribute('aria-current', 'date');
   expect(within(cal).getByRole('button', { name: 'Next month' })).toBeDisabled();
   await userEvent.click(within(cal).getByRole('button', { name: 'Mon 21 Dec: workout' }));
   expect(await screen.findByText('Editing workout')).toBeInTheDocument();
