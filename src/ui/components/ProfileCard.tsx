@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { db } from '../../data/db';
 import { saveProfile } from '../../data/repo';
 import { ACTIVITY, targets, type Activity, type Profile } from '../../engine';
-import { fmtInt } from '../format';
+import { fmtDay, fmtInt } from '../format';
 import { applyTheme } from '../theme';
 import ColourPicker from './ColourPicker';
 import NumField from './NumField';
@@ -89,7 +89,17 @@ export default function ProfileCard({ profile, trendKg, today }: { profile: Prof
               {t.capped && (
                 <div className="muted small">Capped at your BMR — a slower loss rate is safer.</div>
               )}
-              <div className="muted small">Estimate from the Mifflin-St Jeor formula — not medical advice.</div>
+              {t.adjusted && draft.kcalTarget ? (
+                <>
+                  <div className="muted small">Calories adjusted from your own logs on {fmtDay(draft.kcalTarget.on)}.</div>
+                  <button type="button" className="btn small-btn" onClick={async () => {
+                    const { kcalTarget: _k, ...rest } = draft;
+                    const { kcalTarget: _s, ...saved } = profile;
+                    setDraft(rest);
+                    await saveProfile(db, saved);
+                  }}>Use the formula instead</button>
+                </>
+              ) : <div className="muted small">Estimate from the Mifflin-St Jeor formula — not medical advice.</div>}
             </>
           ) : (
             <div className="muted">{complete ? 'Log your weight on Home to see your targets.' : 'Fill in your details to see your targets.'}</div>

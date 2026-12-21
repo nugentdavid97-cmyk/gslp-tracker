@@ -12,3 +12,4 @@ export * from './library';
 export * from './plan';
 export * from './recipes';
 export * from './streak';
+export * from './adaptive';

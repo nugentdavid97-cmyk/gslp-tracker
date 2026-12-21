@@ -261,3 +261,7 @@ button.cal-day { cursor: pointer; background: var(--bg); }
 .copy-day { width: 100%; margin-bottom: 12px; }
 .link-btn { background: none; border: 0; color: var(--accent); font-weight: 600; min-height: 44px; width: 100%; }
 .link-btn:disabled { opacity: .5; }
+
+/* Suggested calorie target */
+.small-h { margin: 0 0 6px; font-size: 16px; }
+.adaptive p { margin: 0 0 12px; }

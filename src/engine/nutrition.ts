@@ -23,6 +23,10 @@ export interface Profile {
   activity?: Activity;
   rateKgPerWeek: number;
   proteinPerKg: number;
+  /** A calorie target you accepted from your own logs; only used while the weekly rate is still `rate`. */
+  kcalTarget?: { kcal: number; on: string; rate: number };
+  /** The day you last accepted or dismissed a suggested target. */
+  adaptSeenOn?: string;
 }
 
 export const defaultProfile = (): Profile => ({ rateKgPerWeek: 0.5, proteinPerKg: 1.2 });
@@ -42,7 +46,7 @@ export const KCAL_PER_KG = 7700;
 const round10 = (n: number) => Math.round(n / 10) * 10;
 const round5 = (n: number) => Math.round(n / 5) * 5;
 
-export interface Targets { bmr: number; maintenance: number; calories: number; protein: number; capped: boolean }
+export interface Targets { bmr: number; maintenance: number; calories: number; protein: number; capped: boolean; adjusted: boolean }
 
 export function targets(p: Profile, trendKg: number | null, today: string): Targets | null {
   if (!p.sex || !p.dob || !p.heightCm || !p.activity || trendKg === null) return null;
@@ -50,7 +54,10 @@ export function targets(p: Profile, trendKg: number | null, today: string): Targ
   const maintenance = b * ACTIVITY[p.activity].factor;
   const deficit = (p.rateKgPerWeek * KCAL_PER_KG) / 7;
   const capped = maintenance - deficit < b;
+  const kt = p.kcalTarget && p.kcalTarget.rate === p.rateKgPerWeek ? p.kcalTarget : null;
+  if (kt) return { bmr: Math.round(b), maintenance: Math.round(maintenance), calories: kt.kcal, protein: round5(p.proteinPerKg * trendKg), capped: false, adjusted: true };
   return {
+    adjusted: false,
     bmr: Math.round(b),
     maintenance: Math.round(maintenance),
     calories: capped ? round10(b) : round10(maintenance - deficit),

@@ -7,6 +7,7 @@ import { startSession } from '../../data/repo';
 import { appTitle, EXERCISE_IDS, EXERCISES, isGslp, prescribe, slotInfo, TEMPLATES, upcomingIncreases } from '../../engine';
 import LogWeight from '../components/LogWeight';
 import OwnPlanHero from '../components/OwnPlanHero';
+import AdaptiveCard from '../components/AdaptiveCard';
 import TodayCard from '../components/TodayCard';
 import { fmtDate, fmtKg, newId } from '../format';
 import { useAppData } from '../useAppData';
@@ -62,6 +63,7 @@ export default function Dashboard() {
       )}
 
       <TodayCard targets={targets} todayTotals={todayTotals} profile={profile} />
+      <AdaptiveCard profile={profile} targets={targets} weights={weights} today={today} />
       <LogWeight weights={weights} trendKg={trendKg} today={today} unit={profile.bodyweightUnit} showPhotos={profile.showPhotos === true} />
 
       {own && <OwnPlanHero plan={plan} sessions={sessions} inProgress={inProgress && !isGslp(inProgress) ? inProgress : undefined} />}

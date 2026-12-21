@@ -15,7 +15,7 @@ test('Mifflin-St Jeor BMR', () => {
 
 test('reference case targets', () => {
   expect(defaultProfile()).toMatchObject({ rateKgPerWeek: 0.5, proteinPerKg: 1.2 });
-  expect(targets(ref, 140, '2026-12-18')).toEqual({ bmr: 2423, maintenance: 3332, calories: 2780, protein: 170, capped: false });
+  expect(targets(ref, 140, '2026-12-18')).toEqual({ bmr: 2423, maintenance: 3332, calories: 2780, protein: 170, adjusted: false, capped: false });
 });
 
 test('calories never go below BMR', () => {
@@ -85,4 +85,14 @@ test('asPrepared swaps in the prepared values and says so in the name', async ()
   const p = asPrepared(pasta);
   expect(p).toMatchObject({ id: 'p', name: 'Fusilli (prepared)', kcal: 158, protein: 5.8, carbs: null, fat: 0.9 });
   expect(p).not.toHaveProperty('prepared');
+});
+
+test('an accepted adjusted target replaces the formula calories while the weekly rate is unchanged', async () => {
+  const { targets, defaultProfile } = await import('./nutrition');
+  const p = { ...defaultProfile(), sex: 'male' as const, dob: '1990-01-01', heightCm: 180, activity: 'light' as const };
+  const formula = targets(p, 90, '2026-12-22')!;
+  expect(formula.adjusted).toBe(false);
+  const adj = targets({ ...p, kcalTarget: { kcal: 2080, on: '2026-12-20', rate: 0.5 } }, 90, '2026-12-22')!;
+  expect(adj).toMatchObject({ calories: 2080, adjusted: true, protein: formula.protein });
+  expect(targets({ ...p, rateKgPerWeek: 0.25, kcalTarget: { kcal: 2080, on: '2026-12-20', rate: 0.5 } }, 90, '2026-12-22')).toMatchObject({ adjusted: false });
 });
