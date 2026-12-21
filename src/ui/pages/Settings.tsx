@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../../version';
 import { useEffect, useRef, useState } from 'react';
 import { db } from '../../data/db';
 import { addOverride, saveSettings, setWeeklyTarget, SettingsError } from '../../data/repo';
@@ -190,6 +191,7 @@ export default function Settings() {
       )}
       {settings && gslp && <OverrideCard />}
       <BackupCard canExport={Boolean(settings)} onImported={onImported} />
+      <p className="muted small" style={{ textAlign: 'center' }}>Lifts version {APP_VERSION}</p>
     </main>
   );
 }

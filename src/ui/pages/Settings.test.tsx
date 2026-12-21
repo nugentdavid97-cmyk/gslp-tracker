@@ -81,3 +81,10 @@ test('importing a backup drops unsaved edits so Save cannot overwrite it', async
   await expect.poll(() => (screen.getByLabelText('Bench press start (kg)') as HTMLInputElement).value).toBe('70');
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
 });
+
+test('Settings shows the app version, a pre-release 0.x number', async () => {
+  await seedSettings();
+  renderPage();
+  const v = await screen.findByText(/^Lifts version /);
+  expect(v.textContent).toMatch(/^Lifts version 0\.\d+\.\d+$/);
+});
