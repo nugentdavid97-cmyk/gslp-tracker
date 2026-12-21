@@ -19,7 +19,7 @@ export default function AdaptiveCard({ profile, targets, weights, today }: {
 
   if (!targets || !days) return null;
   if (profile.adaptSeenOn && shiftDate(profile.adaptSeenOn, 7) > today) return null;
-  const s = adaptiveTarget({ days, trend: weights, today, rateKgPerWeek: profile.rateKgPerWeek, bmr: targets.bmr, current: targets.calories });
+  const s = adaptiveTarget({ days, weighIns: weights, today, rateKgPerWeek: profile.rateKgPerWeek, bmr: targets.bmr, current: targets.calories });
   if (!s || Math.abs(s.calories - targets.calories) < 100) return null;
 
   const save = async (p: Profile) => {

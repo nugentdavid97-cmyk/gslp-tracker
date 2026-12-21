@@ -13,7 +13,8 @@ import Settings from './Settings';
 const today = localDate();
 const dob = `${Number(today.slice(0, 4)) - 25}-01-01`;
 const profile = { ...defaultProfile(), sex: 'male' as const, dob, heightCm: 182.88, activity: 'light' as const };
-const WEIGHTS = [{ date: shiftDate(today, -21), kg: 100 }, { date: shiftDate(today, -11), kg: 98 }, { date: shiftDate(today, -1), kg: 97 }];
+// Seven weigh-ins, every 3 days, falling 0.3 kg each time.
+const WEIGHTS = Array.from({ length: 7 }, (_, i) => ({ date: shiftDate(today, -19 + i * 3), kg: 100 - 0.3 * i }));
 const day = (date: string, kcal: number): DiaryEntry => ({ id: `d${date}`, date, meal: 'lunch', name: 'Food', amount: { grams: 1 }, kcal, protein: 0, carbs: null, fat: null, createdAt: 'x' });
 
 beforeEach(async () => {
@@ -29,7 +30,7 @@ function expected() {
   const trend = trendSeries(WEIGHTS);
   const kg = trend[trend.length - 1].trendKg;
   const now = targets(profile, kg, today)!;
-  const s = adaptiveTarget({ days: Array.from({ length: 21 }, (_, i) => ({ date: shiftDate(today, -1 - i), kcal: 2900 })), trend, today, rateKgPerWeek: 0.5, bmr: bmr({ sex: 'male', kg, cm: 182.88, age: 25 }), current: now.calories })!;
+  const s = adaptiveTarget({ days: Array.from({ length: 21 }, (_, i) => ({ date: shiftDate(today, -1 - i), kcal: 2900 })), weighIns: WEIGHTS, today, rateKgPerWeek: 0.5, bmr: bmr({ sex: 'male', kg, cm: 182.88, age: 25 }), current: now.calories })!;
   expect(Math.abs(s.calories - now.calories)).toBeGreaterThanOrEqual(100);
   return s;
 }

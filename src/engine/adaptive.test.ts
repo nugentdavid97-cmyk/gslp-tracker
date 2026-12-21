@@ -1,20 +1,20 @@
 import { expect, test } from 'vitest';
-import { adaptiveTarget, type AdaptiveInput } from './adaptive';
-import { shiftDay } from './adaptive';
+import { adaptiveTarget, shiftDay, type AdaptiveInput } from './adaptive';
 
 const today = '2026-12-22';
 const days = (n: number, kcal: number) => Array.from({ length: n }, (_, i) => ({ date: shiftDay(today, -1 - i), kcal }));
-// Trend falls 0.8 kg over the 20 days between the first and last weigh-in.
-const trend = [
-  { date: shiftDay(today, -21), kg: 90, trendKg: 90 },
-  { date: shiftDay(today, -11), kg: 89.5, trendKg: 89.6 },
-  { date: shiftDay(today, -1), kg: 89, trendKg: 89.2 },
-];
-const base: AdaptiveInput = { days: days(21, 2300), trend, today, rateKgPerWeek: 0.5, bmr: 1800, current: 2350 };
+// Daily weigh-ins falling a steady 0.04 kg a day (0.28 kg a week).
+const weighIns = (n: number, perDay = -0.04, every = 1) =>
+  Array.from({ length: n }, (_, i) => ({ date: shiftDay(today, -1 - i * every), kg: 90 - perDay * i * every }));
+const base: AdaptiveInput = { days: days(21, 2300), weighIns: weighIns(21), today, rateKgPerWeek: 0.5, bmr: 1800, current: 2350 };
 
-test('works out real maintenance from intake and the weight trend, then the target from it', () => {
-  // 2300 + 0.8 × 7700 / 20 = 2608; minus 0.5 × 7700 / 7 = 550 → 2058 → 2060
+test('works out real maintenance from intake and the slope of your weigh-ins', () => {
+  // 2300 + 0.04 × 7700 = 2608; minus 0.5 × 7700 / 7 = 550 → 2058 → 2060
   expect(adaptiveTarget(base)).toEqual({ maintenance: 2608, calories: 2060, loggedDays: 21 });
+});
+
+test('uses the real rate of change, not a lagging average (a steady loss is fully counted)', () => {
+  expect(adaptiveTarget({ ...base, weighIns: weighIns(7, -0.04, 3) })?.maintenance).toBe(2608);
 });
 
 test('needs at least 14 complete days of food logs', () => {
@@ -27,16 +27,17 @@ test('days logged at under half the current target are skipped as incomplete', (
   expect(adaptiveTarget({ ...base, days: partial })?.loggedDays).toBe(14);
 });
 
-test('today and anything older than 3 weeks are ignored', () => {
+test('today and anything older than 3 weeks are ignored, for food and weight', () => {
   const withOld = [{ date: today, kcal: 500 }, ...days(21, 2300), { date: shiftDay(today, -30), kcal: 9000 }];
-  expect(adaptiveTarget({ ...base, days: withOld })).toEqual({ maintenance: 2608, calories: 2060, loggedDays: 21 });
+  const oldWeights = [{ date: today, kg: 50 }, ...weighIns(21), { date: shiftDay(today, -40), kg: 150 }];
+  expect(adaptiveTarget({ ...base, days: withOld, weighIns: oldWeights })).toEqual({ maintenance: 2608, calories: 2060, loggedDays: 21 });
 });
 
-test('needs a weight trend spanning at least 14 days and recent weigh-ins', () => {
-  expect(adaptiveTarget({ ...base, trend: trend.slice(1) })).toBeNull();
-  expect(adaptiveTarget({ ...base, trend: trend.slice(0, 2).map((t) => ({ ...t })) })).toBeNull();
-  const stale = trend.map((t) => ({ ...t, date: shiftDay(t.date, -6) }));
-  expect(adaptiveTarget({ ...base, trend: stale })).toBeNull();
+test('needs at least 6 weigh-ins over at least 14 days, the last one recent', () => {
+  expect(adaptiveTarget({ ...base, weighIns: weighIns(5, -0.04, 4) })).toBeNull();
+  expect(adaptiveTarget({ ...base, weighIns: weighIns(10) })).toBeNull();
+  const stale = weighIns(21).map((w) => ({ ...w, date: shiftDay(w.date, -6) })).filter((w) => w.date >= shiftDay(today, -21));
+  expect(adaptiveTarget({ ...base, weighIns: stale })).toBeNull();
 });
 
 test('never suggests below your resting burn', () => {

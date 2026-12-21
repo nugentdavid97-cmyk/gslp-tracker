@@ -159,18 +159,27 @@ export async function addSavedMeal(db: GslpDb, m: SavedMeal, date: string, meal:
 }
 
 /** Copy one meal's entries to another day (same meal), as new entries with the same snapshots. */
-export async function copyMeal(db: GslpDb, fromDate: string, meal: Meal, toDate: string, newId: () => string, now: string): Promise<void> {
+/** Copies keep their order: each gets a createdAt 1 ms after the one before. */
+const stamped = (now: string, i: number) => new Date(Date.parse(now) + i).toISOString();
+
+export async function copyMeal(db: GslpDb, fromDate: string, meal: Meal, toDate: string, newId: () => string, now: string,
+  opts: { onlyIfEmpty?: boolean } = {}): Promise<void> {
   await db.transaction('rw', db.diary, async () => {
-    const src = (await db.diary.where('date').equals(fromDate).toArray()).filter((e) => e.meal === meal);
-    await db.diary.bulkPut(src.map((e) => ({ ...e, id: newId(), date: toDate, createdAt: now })));
+    // "Copy yesterday's …" only fills an empty meal, so a double tap can't log it twice.
+    if (opts.onlyIfEmpty && (await db.diary.where('date').equals(toDate).toArray()).some((e) => e.meal === meal)) return;
+    const src = (await db.diary.where('date').equals(fromDate).toArray()).filter((e) => e.meal === meal)
+      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+    await db.diary.bulkPut(src.map((e, i) => ({ ...e, id: newId(), date: toDate, createdAt: Number.isNaN(Date.parse(now)) ? now : stamped(now, i) })));
   });
 }
 
-/** Every entry of one day, copied to another with new ids. */
+/** Every entry of one day, copied to an empty day with new ids (a day that has food is left alone). */
 export async function copyDay(db: GslpDb, fromDate: string, toDate: string, newId: () => string, now: string): Promise<void> {
   await db.transaction('rw', db.diary, async () => {
-    const src = await db.diary.where('date').equals(fromDate).toArray();
-    await db.diary.bulkPut(src.map((e) => ({ ...e, id: newId(), date: toDate, createdAt: now })));
+    if ((await db.diary.where('date').equals(toDate).count()) > 0) return;
+    const src = (await db.diary.where('date').equals(fromDate).toArray())
+      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+    await db.diary.bulkPut(src.map((e, i) => ({ ...e, id: newId(), date: toDate, createdAt: Number.isNaN(Date.parse(now)) ? now : stamped(now, i) })));
   });
 }
 

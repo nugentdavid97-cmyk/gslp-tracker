@@ -149,6 +149,7 @@ test('a scanned food says its values are as sold; with prepared values you can l
   expect(within(sheet).getByRole('status')).toHaveTextContent('357 kcal');
   await userEvent.click(within(sheet).getByRole('button', { name: 'Prepared' }));
   expect(within(sheet).getByText(/158 kcal per 100 g prepared/)).toBeInTheDocument();
+  await userEvent.type(within(sheet).getByLabelText('Amount (g)'), '100');
   expect(within(sheet).getByRole('status')).toHaveTextContent('158 kcal');
   await userEvent.click(within(sheet).getByRole('button', { name: 'Add to Lunch' }));
   await waitFor(async () => expect((await db.diary.toArray())[0]).toMatchObject({ name: 'Fusilli (prepared)', kcal: 158, protein: 5.8 }));
@@ -193,4 +194,34 @@ test('if the phone refuses to turn the flash on, the button goes and says why', 
   await userEvent.click(await within(sheet).findByRole('button', { name: 'Flash' }));
   expect(await within(sheet).findByText(/flash isn.t available/i)).toBeInTheDocument();
   expect(within(sheet).queryByRole('button', { name: 'Flash' })).not.toBeInTheDocument();
+});
+
+test('switching to Prepared offers grams only and clears the dry serving amount', async () => {
+  const dryServing = { ...pasta, serving_size: '75 g', serving_quantity: 75 };
+  const fetchFn = vi.fn((_u: string) => json({ status: 1, code: '123456', product: dryServing }));
+  const sheet = await open('Scan', { fetchFn, detector: sees(['123456']), getUserMedia: camera().getUserMedia });
+  await within(sheet).findByRole('button', { name: 'As sold' });
+  expect(within(sheet).getByRole('button', { name: /Servings/ })).toBeInTheDocument();
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Prepared' }));
+  expect(within(sheet).queryByRole('button', { name: /Servings/ })).not.toBeInTheDocument();
+  expect(within(sheet).getByLabelText('Amount (g)')).toHaveValue(null);
+  expect(within(sheet).getByRole('button', { name: 'Add to Lunch' })).toBeDisabled();
+  await userEvent.type(within(sheet).getByLabelText('Amount (g)'), '200');
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Add to Lunch' }));
+  await waitFor(async () => expect((await db.diary.toArray())[0]).toMatchObject({ name: 'Fusilli (prepared)', kcal: 316, amount: { grams: 200 } }));
+});
+
+test('a food scanned before prepared values existed is refreshed from Open Food Facts when online', async () => {
+  await putFood(db, { id: 'off-123456', name: 'Fusilli', barcode: '123456', basis: 'per100g', kcal: 357, protein: 12, carbs: 71, fat: 1.5, source: 'off', updatedAt: '2026-12-01T00:00:00.000Z' });
+  const fetchFn = vi.fn((_u: string) => json({ status: 1, code: '123456', product: pasta }));
+  const sheet = await open('Scan', { fetchFn, detector: sees(['123456']), getUserMedia: camera().getUserMedia });
+  expect(await within(sheet).findByRole('button', { name: 'Prepared' })).toBeInTheDocument();
+  expect((await db.foods.get('off-123456'))?.prepared?.kcal).toBe(158);
+});
+
+test('an old scanned food is still found offline', async () => {
+  await putFood(db, { id: 'off-123456', name: 'Fusilli', barcode: '123456', basis: 'per100g', kcal: 357, protein: 12, carbs: 71, fat: 1.5, source: 'off', updatedAt: '2026-12-01T00:00:00.000Z' });
+  const fetchFn = vi.fn((_u: string) => Promise.reject(new TypeError('offline')));
+  const sheet = await open('Scan', { fetchFn, detector: sees(['123456']), getUserMedia: camera().getUserMedia });
+  expect(await within(sheet).findByText(/357 kcal per 100 g as sold/)).toBeInTheDocument();
 });

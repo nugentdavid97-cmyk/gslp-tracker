@@ -15,6 +15,9 @@ export interface LookupDeps {
   scanFailMs?: number;
 }
 
+/** Open Food Facts foods saved before this date didn't keep prepared values. */
+const PREPARED_SINCE = '2026-12-22';
+
 const realCamera = (c: MediaStreamConstraints) => {
   if (!navigator.mediaDevices?.getUserMedia) return Promise.reject(new DOMException('No camera', 'NotFoundError'));
   return navigator.mediaDevices.getUserMedia(c);
@@ -80,7 +83,13 @@ function ScanTab({ fetchFn, detector, getUserMedia, failMs, onPick, onNew }: {
     setState({ kind: 'looking', code });
     try {
       const local = await findFoodByBarcode(db, code);
-      if (local) return onPick(local);
+      if (local && !(local.source === 'off' && !local.prepared && local.updatedAt < PREPARED_SINCE)) return onPick(local);
+      if (local) {
+        // Saved before prepared values were kept: fetch it again once, falling back to the saved copy offline.
+        const fresh = await lookupBarcode(code, fetchFn);
+        if (fresh && fresh !== 'offline') { const f = { ...fresh, id: local.id }; await putFood(db, f); return onPick(f); }
+        return onPick(local);
+      }
       const r = await lookupBarcode(code, fetchFn);
       if (r === 'offline') return setState({ kind: 'offline', code });
       if (r === null) return onNew(code);

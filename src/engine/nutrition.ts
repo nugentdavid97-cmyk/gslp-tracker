@@ -122,7 +122,9 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export function asPrepared(food: Food): Food {
   const { prepared, ...rest } = food;
   if (!prepared) return rest;
-  return { ...rest, ...prepared, name: `${food.name} (prepared)` };
+  // The pack's serving is a dry/as-sold weight, so it doesn't apply to the prepared food.
+  const { servingG: _g, servingLabel: _l, ...noServing } = rest;
+  return { ...(food.basis === 'per100g' ? noServing : rest), ...prepared, name: `${food.name} (prepared)` };
 }
 
 /** How many grams (per100g) or servings (perServing) the amount is worth, as a multiplier. */

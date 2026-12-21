@@ -4,15 +4,16 @@ import { fmtKg } from '../format';
 import TextField, { parseNum } from './TextField';
 
 type Unit = 'grams' | 'servings';
+const unitsFor = (f: Food): Unit[] => f.basis === 'per100g' ? (f.servingG ? ['grams', 'servings'] : ['grams']) : (f.servingG ? ['servings', 'grams'] : ['servings']);
 
 export default function AmountStep({ food, mealLabel, onAdd, onBack }: {
   food: Food; mealLabel: string; onAdd: (amount: Amount, food: Food) => void; onBack: () => void;
 }) {
   const [prep, setPrep] = useState(false);
   const chosen = prep ? asPrepared(food) : food;
+  const units = unitsFor(chosen);
   const state = food.source !== 'off' ? '' : prep ? ' prepared' : ' as sold';
-  const units: Unit[] = food.basis === 'per100g' ? (food.servingG ? ['grams', 'servings'] : ['grams']) : (food.servingG ? ['servings', 'grams'] : ['servings']);
-  const [unit, setUnit] = useState<Unit>(units[0]);
+  const [unit, setUnit] = useState<Unit>(unitsFor(food)[0]);
   const [text, setText] = useState(unit === 'grams' ? String(food.basis === 'per100g' ? (food.servingG ?? 100) : food.servingG) : '1');
   const n = parseNum(text);
   const amount: Amount = unit === 'grams' ? { grams: n ?? 0 } : { servings: n ?? 0 };
@@ -33,9 +34,15 @@ export default function AmountStep({ food, mealLabel, onAdd, onBack }: {
         </div>
       </div>
       {food.prepared && (
-        <div className="segmented" role="group" aria-label="Values">
-          <button type="button" aria-pressed={!prep} onClick={() => setPrep(false)}>As sold</button>
-          <button type="button" aria-pressed={prep} onClick={() => setPrep(true)}>Prepared</button>
+        <div className="segmented" role="group" aria-label="Nutrition values: as sold or prepared">
+          <button type="button" aria-pressed={!prep} onClick={() => { if (prep) { setPrep(false); setUnit(unitsFor(food)[0]); setText(unitsFor(food)[0] === 'grams' ? String(food.basis === 'per100g' ? (food.servingG ?? 100) : food.servingG) : '1'); } }}>As sold</button>
+          <button type="button" aria-pressed={prep} onClick={() => {
+            if (prep) return;
+            setPrep(true);
+            // Weigh it cooked: the pack's dry serving doesn't apply.
+            const u = unitsFor(asPrepared(food))[0];
+            setUnit(u); setText(u === 'grams' && food.basis === 'per100g' ? '' : '1');
+          }}>Prepared</button>
         </div>
       )}
       {units.length > 1 && (

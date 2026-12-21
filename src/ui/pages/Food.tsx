@@ -112,7 +112,7 @@ export default function Food({ extraTabs = [] }: { extraTabs?: ExtraTab[] }) {
             <button type="button" className="btn add-btn" aria-label={`Add food to ${m.label}`} onClick={() => setAdding(m.id)}>+ Add food</button>
             {items.length === 0 && yMeals?.has(m.id) && (
               <button type="button" className="btn link-btn" disabled={copying}
-                onClick={once(() => copyMeal(db, before, m.id, date, newId, stamp()))}>
+                onClick={once(() => copyMeal(db, before, m.id, date, newId, stamp(), { onlyIfEmpty: true }))}>
                 Copy yesterday&apos;s {m.label.toLowerCase()}
               </button>
             )}

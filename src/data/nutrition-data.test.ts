@@ -149,3 +149,17 @@ test('copyDay copies every meal to the new day with fresh ids', async () => {
   const copied = await db.diary.where('date').equals('2026-12-21').toArray();
   expect(copied.map((c) => [c.id, c.meal, c.name]).sort()).toEqual([['new1', 'breakfast', 'a'], ['new2', 'dinner', 'b']].sort());
 });
+
+test('copying yesterday into a day or meal that already has food does nothing (no doubles)', async () => {
+  const { copyDay, copyMeal, addEntries } = await import('./repo');
+  const e = (id: string, date: string, meal: 'breakfast' | 'dinner') => ({ id, date, meal, name: id, amount: { grams: 1 }, kcal: 1, protein: 0, carbs: null, fat: null, createdAt: 'x' });
+  await addEntries(db, [e('a', '2026-12-20', 'breakfast'), e('b', '2026-12-20', 'dinner')]);
+  let n = 0; const id = () => `n${++n}`;
+  await copyDay(db, '2026-12-20', '2026-12-21', id, 'now');
+  await copyDay(db, '2026-12-20', '2026-12-21', id, 'now');
+  await copyMeal(db, '2026-12-20', 'breakfast', '2026-12-21', id, 'now', { onlyIfEmpty: true });
+  expect(await db.diary.where('date').equals('2026-12-21').count()).toBe(2);
+  // The ⋯ menu's Copy to still adds to a day that has food.
+  await copyMeal(db, '2026-12-20', 'breakfast', '2026-12-21', id, 'now');
+  expect(await db.diary.where('date').equals('2026-12-21').count()).toBe(3);
+});
