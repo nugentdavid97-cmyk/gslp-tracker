@@ -265,3 +265,102 @@ button.cal-day { cursor: pointer; background: var(--bg); }
 /* Suggested calorie target */
 .small-h { margin: 0 0 6px; font-size: 16px; }
 .adaptive p { margin: 0 0 12px; }
+
+/* ───────────── Polish: depth, motion, feedback ───────────── */
+:root {
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
+  --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px -12px rgba(0,0,0,.6);
+}
+.card, details.section, .ex-card { border: 1px solid rgba(255,255,255,.05); box-shadow: var(--shadow); }
+.card.hero { border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* Pages ease in; their cards follow one after another. */
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
+/* "backwards" only: once finished nothing stays on the page, so sheets inside it still cover the whole screen. */
+.page > :not(.sheet-backdrop) { animation: page-in .4s var(--ease-out) backwards; }
+.page > :nth-child(2):not(.sheet-backdrop) { animation-delay: .03s; }
+.page > :nth-child(3):not(.sheet-backdrop) { animation-delay: .06s; }
+.page > :nth-child(4):not(.sheet-backdrop) { animation-delay: .09s; }
+.page > :nth-child(5):not(.sheet-backdrop) { animation-delay: .12s; }
+.page > :nth-child(n+6):not(.sheet-backdrop) { animation-delay: .15s; }
+
+/* Press feedback */
+.btn, .icon-btn, .chip-btn, .set, .choice, .swatch, .entry, .food-pick, a.link-card, .navlink, .segmented button, .cal-day {
+  transition: transform .14s var(--ease-out), background-color .2s, color .2s, border-color .2s, opacity .2s;
+}
+.btn:active, .icon-btn:active, .chip-btn:active, .choice:active, .swatch:active, button.cal-day:active { transform: scale(.96); }
+a.link-card:active, .entry:active, .food-pick:active { transform: scale(.985); }
+.btn.primary { box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
+.segmented button[aria-pressed='true'] { box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+
+/* Sheets slide up, and back down when they close */
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+.sheet-backdrop { animation: fade-in .22s ease both; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.sheet { animation: sheet-up .34s var(--ease-out) both; box-shadow: 0 -10px 40px rgba(0,0,0,.5); touch-action: pan-y; }
+.sheet.dragging { animation: none; transition: none; }
+.sheet:not(.dragging) { transition: transform .25s var(--ease-out); }
+.sheet-backdrop.closing { animation: none; opacity: 0; transition: opacity .2s ease; }
+.sheet.closing { animation: none; transform: translateY(100%); transition: transform .2s ease-in; }
+.sheet-grab { touch-action: none; cursor: grab; margin: -12px -16px 0; padding: 12px 16px 0; }
+.grabber { display: block; width: 38px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 10px; }
+
+/* Bars and rings fill in */
+@keyframes grow { from { transform: scaleX(0); } }
+.meter > div, .progress > div { transform-origin: left; animation: grow .7s var(--ease-out) both; transition: width .4s var(--ease-out); }
+.ring { position: relative; display: grid; place-items: center; flex: none; }
+.ring svg { position: absolute; inset: 0; }
+.ring-track { stroke: var(--surface-2); }
+.ring-fill { stroke: var(--accent); transition: stroke-dashoffset .6s var(--ease-out), stroke .3s; animation: ring-in .9s var(--ease-out) both; }
+.ring.over .ring-fill { stroke: var(--warn); }
+@keyframes ring-in { from { stroke-dashoffset: 1; } }
+.ring-inner { position: relative; text-align: center; line-height: 1.1; }
+.today-grid { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+.today-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.today-card .today-left { font-size: 26px; }
+.strong-ish { font-weight: 700; font-size: 15px; }
+
+/* Ticking off a set pops */
+@keyframes pop { 0% { transform: scale(.8); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.set.done, .set.miss { animation: pop .32s var(--ease-spring); }
+
+/* Nav: the current tab sits on a soft pill */
+.navlink svg { padding: 3px 14px; box-sizing: content-box; border-radius: 999px; transition: background-color .25s, transform .2s var(--ease-spring); }
+.navlink.active svg { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.navlink:active svg { transform: scale(.9); }
+
+/* Lists and charts */
+@keyframes item-in { from { opacity: 0; transform: translateY(6px); } }
+.entry, .food-row { animation: item-in .25s var(--ease-out) both; }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+.series-line { stroke-dasharray: 1; animation: draw 1s var(--ease-out) both; }
+@keyframes pop-in { from { opacity: 0; transform: scale(.3); } }
+.photo-dot, .raw-dot { transform-box: fill-box; transform-origin: center; animation: pop-in .4s var(--ease-spring) .5s both; }
+
+/* Finishing a workout */
+.celebrate {
+  position: relative; overflow: hidden; display: grid; gap: 2px; padding: 16px 52px 16px 16px; border-radius: var(--radius);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 30%, var(--surface)), var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  animation: pop .5s var(--ease-spring) both;
+}
+.celebrate strong { font-size: 18px; }
+.celebrate .icon-btn { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; font-size: 18px; background: rgba(0,0,0,.2); }
+.burst { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.burst i {
+  position: absolute; width: 7px; height: 7px; border-radius: 2px; background: var(--accent);
+  transform: rotate(calc(var(--i) * 36deg)) translateY(0); opacity: 0;
+  animation: burst .9s var(--ease-out) calc(.1s + var(--i) * .015s) both;
+}
+.burst i:nth-child(even) { background: var(--text); width: 5px; height: 5px; }
+@keyframes burst {
+  0% { opacity: 1; transform: rotate(calc(var(--i) * 36deg)) translateY(0) scale(1); }
+  100% { opacity: 0; transform: rotate(calc(var(--i) * 36deg)) translateY(-120px) scale(.6); }
+}
+
+/* Reduce Motion: no movement, just instant changes */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+  .burst { display: none; }
+}

@@ -6,6 +6,6 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: ['fake-indexeddb/auto', '@testing-library/jest-dom/vitest'],
+    setupFiles: ['fake-indexeddb/auto', '@testing-library/jest-dom/vitest', './src/test-setup.ts'],
   },
 });

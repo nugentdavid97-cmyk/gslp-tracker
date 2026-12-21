@@ -115,7 +115,7 @@ export default function LineChart({ points, label, unit, markerLabel = 'Deload',
         {hasPhotos && points.map((p) => p.photo && (
           <circle key={`p${p.x}`} className="photo-dot" cx={sx(p.x)} cy={sy(p.y)} r={7.5} fill="none" stroke="var(--text)" strokeWidth={1.5} />
         ))}
-        <path className="series-line" d={line} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <path className="series-line" pathLength={1} d={line} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {points.filter((p) => p.marker).map((p) => {
           const cx = sx(p.x), cy = sy(p.y);
           return (

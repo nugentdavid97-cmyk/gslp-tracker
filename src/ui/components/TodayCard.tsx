@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { fmtInt, fmtKg } from '../format';
 import type { DayTotals, Profile, Targets } from '../../engine';
+import { CountUp, Ring } from '../motion';
 
 export default function TodayCard({ targets, todayTotals, profile }: { targets: Targets | null; todayTotals: DayTotals; profile: Profile }) {
   if (!targets) {
@@ -13,18 +14,23 @@ export default function TodayCard({ targets, todayTotals, profile }: { targets: 
   const over = left < 0;
   return (
     <Link to="/food" className="card link-card today-card">
-      <div className="row between" style={{ alignItems: 'flex-end' }}>
-        <div>
-          <div className={`today-left num${over ? ' over' : ''}`}>{fmtInt(Math.abs(left))}</div>
+      <div className="today-grid">
+        <Ring value={todayTotals.kcal} max={targets.calories} label="Calories">
+          <div className={`today-left num${over ? ' over' : ''}`}><CountUp value={Math.abs(left)} format={fmtInt} /></div>
           <div className="muted small">{over ? 'kcal over' : 'kcal left'}</div>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <div className="small num">{fmtInt(todayTotals.kcal)} of {fmtInt(targets.calories)} kcal</div>
-          <div className="small num">{fmtKg(todayTotals.protein)} / {targets.protein} g protein</div>
+        </Ring>
+        <div className="today-side">
+          <div>
+            <div className="muted small">Eaten</div>
+            <div className="small num strong-ish">{fmtInt(todayTotals.kcal)} of {fmtInt(targets.calories)} kcal</div>
+          </div>
+          <div>
+            <div className="row between"><span className="muted small">Protein</span></div>
+            <div className="small num strong-ish">{fmtKg(todayTotals.protein)} / {targets.protein} g protein</div>
+            <Meter value={todayTotals.protein} max={targets.protein} label="Protein" />
+          </div>
         </div>
       </div>
-      <Meter value={todayTotals.kcal} max={targets.calories} label="Calories" />
-      <Meter value={todayTotals.protein} max={targets.protein} label="Protein" />
     </Link>
   );
 }

@@ -38,7 +38,7 @@ export default function Workout() {
     if (missing && !confirm("Some sets aren't logged. Finish anyway? Unlogged lifts keep their weight.")) return;
     await finishSession(db, session.id, new Date().toISOString());
     setTimer(null);
-    navigate('/');
+    navigate('/', { state: { finished: true } });
   };
 
   const discard = async () => {

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { newPhotoCount, PHOTO_BACKUP_EVERY } from '../../data/backup';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { db } from '../../data/db';
 import { startSession } from '../../data/repo';
 import { appTitle, EXERCISE_IDS, EXERCISES, isGslp, prescribe, slotInfo, TEMPLATES, upcomingIncreases } from '../../engine';
@@ -20,6 +20,10 @@ export default function Dashboard() {
   const newPhotos = useLiveQuery(() => newPhotoCount(db), []) ?? 0;
   const navigate = useNavigate();
   const [starting, setStarting] = useState(false);
+  // Straight after Finish, Home says well done once (not again on a later visit).
+  const location = useLocation();
+  const [celebrate, setCelebrate] = useState(() => (location.state as { finished?: boolean } | null)?.finished === true);
+  useEffect(() => { if (celebrate) navigate('.', { replace: true, state: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ready) return <main className="page" />;
   if (!settings || !derived) return <Navigate to="/setup" replace />;
@@ -59,6 +63,15 @@ export default function Dashboard() {
         <div className="banner">
           {newPhotos} photos aren&apos;t in a backup. Export with <em>Include photos</em> ticked.{' '}
           <Link to="/settings">Back up photos</Link>
+        </div>
+      )}
+
+      {celebrate && (
+        <div className="celebrate" role="status" aria-label="Workout done">
+          <span className="burst" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}</span>
+          <strong>Workout logged. Nice work!</strong>
+          <span className="muted small">{sessions.filter((s) => s.status === 'finished').length} workouts done so far.</span>
+          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setCelebrate(false)}>×</button>
         </div>
       )}
 
