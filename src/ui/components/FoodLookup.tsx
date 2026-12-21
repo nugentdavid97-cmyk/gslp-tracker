@@ -125,6 +125,9 @@ function Scanner({ detector, getUserMedia, failMs, onCode, onError }: {
   onCode: (code: string) => void; onError: (message: string) => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const track = useRef<MediaStreamTrack | null>(null);
+  // The flash: only offered when the camera says it has one.
+  const [torch, setTorch] = useState<'none' | 'off' | 'on' | 'failed'>('none');
   const cb = useRef({ onCode, onError });
   cb.current = { onCode, onError };
 
@@ -162,6 +165,12 @@ function Scanner({ detector, getUserMedia, failMs, onCode, onError }: {
       (s) => {
         stream = s;
         if (stopped) { s.getTracks().forEach((t) => t.stop()); return; }
+        const t = s.getVideoTracks?.()[0] ?? null;
+        track.current = t;
+        try {
+          const caps = t?.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
+          if (caps?.torch) setTorch('off');
+        } catch { /* no capabilities: no flash button */ }
         const v = video.current;
         if (v) {
           try { v.srcObject = s; } catch { /* test doubles */ }
@@ -180,12 +189,28 @@ function Scanner({ detector, getUserMedia, failMs, onCode, onError }: {
     return stop;
   }, [detector, getUserMedia, failMs]);
 
+  const flip = async () => {
+    const on = torch !== 'on';
+    try {
+      await track.current?.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
+      setTorch(on ? 'on' : 'off');
+    } catch {
+      setTorch('failed');
+    }
+  };
+
   return (
     <div className="stack">
       <div className="viewfinder">
         <video ref={video} playsInline muted autoPlay aria-label="Camera" />
         <div className="viewfinder-box" aria-hidden="true" />
+        {(torch === 'off' || torch === 'on') && (
+          <button type="button" className="torch-btn" aria-pressed={torch === 'on'} onClick={() => void flip()}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg> Flash
+          </button>
+        )}
       </div>
+      {torch === 'failed' && <p className="muted small">The flash isn&apos;t available on this phone.</p>}
       <p className="muted small">Point at the barcode on the pack. Only the barcode number is sent to Open Food Facts.</p>
     </div>
   );

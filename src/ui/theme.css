@@ -246,3 +246,13 @@ button.cal-day { cursor: pointer; background: var(--bg); }
 .dot { border-radius: 50%; display: inline-block; }
 .dot.workout { width: 8px; height: 8px; background: var(--accent); }
 .dot.weigh { width: 5px; height: 5px; background: var(--muted); }
+
+/* Flash button over the camera */
+.viewfinder { position: relative; }
+.torch-btn {
+  position: absolute; right: 10px; bottom: 10px; min-height: 44px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.55);
+  display: inline-flex; align-items: center; gap: 6px;
+  color: #fff; font: inherit; font-weight: 600; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.torch-btn[aria-pressed="true"] { background: #fff; color: #111; }

@@ -160,3 +160,37 @@ test('a scanned food without prepared values just says as sold, with no switch',
   expect(await within(sheet).findByText(/78 kcal per 100 g as sold/)).toBeInTheDocument();
   expect(within(sheet).queryByRole('button', { name: 'Prepared' })).not.toBeInTheDocument();
 });
+
+function torchCamera(applyConstraints = vi.fn(async (_c: MediaTrackConstraints) => {})) {
+  const track = { stop: vi.fn(), getCapabilities: () => ({ torch: true }), applyConstraints };
+  const stream = { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream;
+  return { applyConstraints, getUserMedia: vi.fn(async (_c: MediaStreamConstraints) => stream) };
+}
+
+test('the flash can be turned on and off while scanning when the camera has one', async () => {
+  const cam = torchCamera();
+  const sheet = await open('Scan', { fetchFn: vi.fn(), detector: sees([]), getUserMedia: cam.getUserMedia });
+  const flash = await within(sheet).findByRole('button', { name: 'Flash' });
+  expect(flash).toHaveAttribute('aria-pressed', 'false');
+  await userEvent.click(flash);
+  expect(cam.applyConstraints).toHaveBeenLastCalledWith({ advanced: [{ torch: true }] });
+  expect(flash).toHaveAttribute('aria-pressed', 'true');
+  await userEvent.click(flash);
+  expect(cam.applyConstraints).toHaveBeenLastCalledWith({ advanced: [{ torch: false }] });
+  expect(flash).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('no flash button when the camera has no flash', async () => {
+  const sheet = await open('Scan', { fetchFn: vi.fn(), detector: sees([]), getUserMedia: camera().getUserMedia });
+  await within(sheet).findByLabelText('Camera');
+  await new Promise((r) => setTimeout(r, 50));
+  expect(within(sheet).queryByRole('button', { name: 'Flash' })).not.toBeInTheDocument();
+});
+
+test('if the phone refuses to turn the flash on, the button goes and says why', async () => {
+  const cam = torchCamera(vi.fn(async () => { throw new Error('nope'); }));
+  const sheet = await open('Scan', { fetchFn: vi.fn(), detector: sees([]), getUserMedia: cam.getUserMedia });
+  await userEvent.click(await within(sheet).findByRole('button', { name: 'Flash' }));
+  expect(await within(sheet).findByText(/flash isn.t available/i)).toBeInTheDocument();
+  expect(within(sheet).queryByRole('button', { name: 'Flash' })).not.toBeInTheDocument();
+});
