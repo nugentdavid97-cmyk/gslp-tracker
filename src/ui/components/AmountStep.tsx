@@ -1,19 +1,22 @@
 import { useState } from 'react';
-import { entryNutrition, type Amount, type Food } from '../../engine';
+import { asPrepared, entryNutrition, type Amount, type Food } from '../../engine';
 import { fmtKg } from '../format';
 import TextField, { parseNum } from './TextField';
 
 type Unit = 'grams' | 'servings';
 
 export default function AmountStep({ food, mealLabel, onAdd, onBack }: {
-  food: Food; mealLabel: string; onAdd: (amount: Amount) => void; onBack: () => void;
+  food: Food; mealLabel: string; onAdd: (amount: Amount, food: Food) => void; onBack: () => void;
 }) {
+  const [prep, setPrep] = useState(false);
+  const chosen = prep ? asPrepared(food) : food;
+  const state = food.source !== 'off' ? '' : prep ? ' prepared' : ' as sold';
   const units: Unit[] = food.basis === 'per100g' ? (food.servingG ? ['grams', 'servings'] : ['grams']) : (food.servingG ? ['servings', 'grams'] : ['servings']);
   const [unit, setUnit] = useState<Unit>(units[0]);
   const [text, setText] = useState(unit === 'grams' ? String(food.basis === 'per100g' ? (food.servingG ?? 100) : food.servingG) : '1');
   const n = parseNum(text);
   const amount: Amount = unit === 'grams' ? { grams: n ?? 0 } : { servings: n ?? 0 };
-  const nut = entryNutrition(food, amount);
+  const nut = entryNutrition(chosen, amount);
 
   const switchTo = (u: Unit) => {
     setUnit(u);
@@ -26,9 +29,15 @@ export default function AmountStep({ food, mealLabel, onAdd, onBack }: {
         <div style={{ fontWeight: 700 }}>{food.name}</div>
         <div className="muted small">
           {food.brand ? `${food.brand} · ` : ''}
-          {food.basis === 'per100g' ? `${food.kcal} kcal per 100 g` : `${food.kcal} kcal per ${food.servingLabel ?? 'serving'}`}
+          {food.basis === 'per100g' ? `${chosen.kcal} kcal per 100 g${state}` : `${chosen.kcal} kcal per ${food.servingLabel ?? 'serving'}${state}`}
         </div>
       </div>
+      {food.prepared && (
+        <div className="segmented" role="group" aria-label="Values">
+          <button type="button" aria-pressed={!prep} onClick={() => setPrep(false)}>As sold</button>
+          <button type="button" aria-pressed={prep} onClick={() => setPrep(true)}>Prepared</button>
+        </div>
+      )}
       {units.length > 1 && (
         <div className="segmented" role="group" aria-label="Unit">
           {units.map((u) => (
@@ -42,7 +51,7 @@ export default function AmountStep({ food, mealLabel, onAdd, onBack }: {
       <div role="status" className="num" style={{ fontWeight: 700 }}>{nut.kcal} kcal · {fmtKg(nut.protein)} g protein</div>
       <div className="row">
         <button type="button" className="btn" onClick={onBack}>Back</button>
-        <button type="button" className="btn primary" disabled={!n} onClick={() => onAdd(amount)}>Add to {mealLabel}</button>
+        <button type="button" className="btn primary" disabled={!n} onClick={() => onAdd(amount, chosen)}>Add to {mealLabel}</button>
       </div>
     </div>
   );

@@ -49,7 +49,7 @@ export default function AddFood({ date, meal, onClose, extraTabs = [], onPickIng
   const tabs = [TABS[0], ...extraTabs.map(({ id, label }) => ({ id, label })), ...TABS.slice(1)]
     .filter((t) => !forRecipe || (t.id !== 'meals' && t.id !== 'quick'));
   let body: ReactNode;
-  if (picked) body = <AmountStep food={picked} mealLabel={mealLabel} onBack={() => setPicked(null)} onAdd={(a) => add(picked, a)} />;
+  if (picked) body = <AmountStep food={picked} mealLabel={mealLabel} onBack={() => setPicked(null)} onAdd={(a, f) => add(f, a)} />;
   else if (creating) body = <FoodForm barcode={creating.barcode} onCancel={() => setCreating(null)} onSaved={(f) => { setCreating(null); setPicked(f); }} />;
   else if (tab === 'recent') body = <RecentFoods onPick={setPicked} noRecipes={forRecipe} />;
   else if (tab === 'mine') {

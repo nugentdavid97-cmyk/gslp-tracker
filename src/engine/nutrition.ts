@@ -80,6 +80,8 @@ export interface Food {
   servingG?: number;
   servingLabel?: string;
   source: 'custom' | 'off' | 'recipe';
+  /** Open Food Facts "prepared" values (cooked, made up), on the same basis as the as-sold ones. */
+  prepared?: Nutrition;
   /** Set on the food a recipe logs through. */
   recipeId?: string;
   updatedAt: string;
@@ -108,6 +110,13 @@ export type MealItem = Omit<DiaryEntry, 'id' | 'date' | 'meal' | 'createdAt'>;
 export interface SavedMeal { id: string; name: string; items: MealItem[] }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** The food with its prepared values in place of the as-sold ones. */
+export function asPrepared(food: Food): Food {
+  const { prepared, ...rest } = food;
+  if (!prepared) return rest;
+  return { ...rest, ...prepared, name: `${food.name} (prepared)` };
+}
 
 /** How many grams (per100g) or servings (perServing) the amount is worth, as a multiplier. */
 function factor(food: Food, amount: Amount): number {

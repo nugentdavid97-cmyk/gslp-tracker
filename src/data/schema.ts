@@ -80,6 +80,7 @@ export const FoodSchema = z.object({
   id: z.string().min(1), name: z.string().min(1), brand: z.string().optional(), barcode: z.string().optional(),
   basis: z.enum(['per100g', 'perServing']), kcal: grams, protein: grams, carbs: maybe, fat: maybe,
   servingG: z.number().finite().positive().optional(), servingLabel: z.string().optional(),
+  prepared: z.object({ kcal: grams, protein: grams, carbs: maybe, fat: maybe }).optional(),
   source: z.enum(['custom', 'off', 'recipe']), recipeId: z.string().optional(), updatedAt: z.string(),
 });
 

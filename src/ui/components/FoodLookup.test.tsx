@@ -134,3 +134,29 @@ test('add-food tabs are proper tabs: selected tab labels the panel', async () =>
   expect(tab).not.toHaveAttribute('aria-pressed');
   expect(within(sheet).getByRole('tabpanel', { name: 'Search' })).toBeInTheDocument();
 });
+
+const pasta = { product_name: 'Fusilli', nutriments: {
+  'energy-kcal_100g': 357, proteins_100g: 12, carbohydrates_100g: 71, fat_100g: 1.5,
+  'energy-kcal_prepared_100g': 158, proteins_prepared_100g: 5.8,
+} };
+
+test('a scanned food says its values are as sold; with prepared values you can log those instead', async () => {
+  const fetchFn = vi.fn((_u: string) => json({ status: 1, code: '123456', product: pasta }));
+  const sheet = await open('Scan', { fetchFn, detector: sees(['123456']), getUserMedia: camera().getUserMedia });
+  const sold = await within(sheet).findByRole('button', { name: 'As sold' });
+  expect(sold).toHaveAttribute('aria-pressed', 'true');
+  expect(within(sheet).getByText(/357 kcal per 100 g as sold/)).toBeInTheDocument();
+  expect(within(sheet).getByRole('status')).toHaveTextContent('357 kcal');
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Prepared' }));
+  expect(within(sheet).getByText(/158 kcal per 100 g prepared/)).toBeInTheDocument();
+  expect(within(sheet).getByRole('status')).toHaveTextContent('158 kcal');
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Add to Lunch' }));
+  await waitFor(async () => expect((await db.diary.toArray())[0]).toMatchObject({ name: 'Fusilli (prepared)', kcal: 158, protein: 5.8 }));
+});
+
+test('a scanned food without prepared values just says as sold, with no switch', async () => {
+  const fetchFn = vi.fn((_u: string) => json({ status: 1, code: CODE, product: beans }));
+  const sheet = await open('Scan', { fetchFn, detector: sees([CODE]), getUserMedia: camera().getUserMedia });
+  expect(await within(sheet).findByText(/78 kcal per 100 g as sold/)).toBeInTheDocument();
+  expect(within(sheet).queryByRole('button', { name: 'Prepared' })).not.toBeInTheDocument();
+});

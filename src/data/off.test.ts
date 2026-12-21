@@ -79,3 +79,12 @@ test('search results with the same barcode appear once', async () => {
   const f = vi.fn((_u: string) => json({ products: [{ code: '5000157024671', ...beans }, { code: '5000157024671', ...beans }] }));
   expect(await searchFoods('beans', f)).toHaveLength(1);
 });
+
+test('prepared values are kept alongside the as-sold ones when the product has them', () => {
+  const pasta = { product_name: 'Fusilli', nutriments: {
+    'energy-kcal_100g': 357, proteins_100g: 12, carbohydrates_100g: 71, fat_100g: 1.5,
+    'energy-kcal_prepared_100g': 158, proteins_prepared_100g: 5.8, carbohydrates_prepared_100g: 30.9, fat_prepared_100g: 0.93,
+  } };
+  expect(mapProduct('2', pasta, NOW)).toMatchObject({ kcal: 357, protein: 12, prepared: { kcal: 158, protein: 5.8, carbs: 30.9, fat: 0.9 } });
+  expect(mapProduct('5000157024671', beans, NOW)).not.toHaveProperty('prepared');
+});

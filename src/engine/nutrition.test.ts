@@ -77,3 +77,12 @@ test('targets say when calories were capped at BMR', () => {
   const t = targets({ ...small, rateKgPerWeek: 5 }, 81.8, '2026-12-18');
   expect(t?.capped).toBe(true);
 });
+
+test('asPrepared swaps in the prepared values and says so in the name', async () => {
+  const { asPrepared } = await import('./nutrition');
+  const pasta = { id: 'p', name: 'Fusilli', basis: 'per100g' as const, kcal: 357, protein: 12, carbs: 71, fat: 1.5,
+    prepared: { kcal: 158, protein: 5.8, carbs: null, fat: 0.9 }, source: 'off' as const, updatedAt: '' };
+  const p = asPrepared(pasta);
+  expect(p).toMatchObject({ id: 'p', name: 'Fusilli (prepared)', kcal: 158, protein: 5.8, carbs: null, fat: 0.9 });
+  expect(p).not.toHaveProperty('prepared');
+});

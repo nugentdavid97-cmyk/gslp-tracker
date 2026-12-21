@@ -35,6 +35,14 @@ export function mapProduct(code: string, p: unknown, now: string = new Date().to
     return s === null ? null : r1((s * 100) / (servingQty as number));
   };
 
+  // Values for the product made up or cooked, when the label gives them (e.g. pasta, soup powder).
+  const kjPrep = num(n['energy-kj_prepared' + sfx]) ?? num(n['energy_prepared' + sfx]);
+  const kcalPrep = num(n['energy-kcal_prepared' + sfx]) ?? (kjPrep === null ? null : kjPrep / 4.184);
+  const prepMacro = (k: string) => { const v = num(n[k + '_prepared' + sfx]); return v === null ? null : r1(v); };
+  const prepared = kcalPrep !== null
+    ? { kcal: Math.round(kcalPrep), protein: prepMacro('proteins') ?? 0, carbs: prepMacro('carbohydrates'), fat: prepMacro('fat') }
+    : null;
+
   const brand = typeof o.brands === 'string' ? o.brands.split(',')[0].trim() : '';
   const name = (typeof o.product_name === 'string' && o.product_name.trim()) || (brand ? `${brand} product` : 'Unnamed product');
   const servingG = num(o.serving_quantity);
@@ -46,6 +54,7 @@ export function mapProduct(code: string, p: unknown, now: string = new Date().to
     kcal: Math.round((per100 ? kcal100 : kcalServ) as number),
     protein: macro('proteins') ?? 0, carbs: macro('carbohydrates'), fat: macro('fat'),
     ...(servingG ? { servingG } : {}), ...(servingLabel ? { servingLabel } : {}),
+    ...(prepared ? { prepared } : {}),
     source: 'off', updatedAt: now,
   };
 }
