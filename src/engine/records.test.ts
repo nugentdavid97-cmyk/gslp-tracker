@@ -9,7 +9,8 @@ const sess = (id: string, day: string, entries: ExerciseLog[], status: Session['
   id, templateId: 'A1', slot: 0, startedAt: `2026-01-${day}T10:00:00.000Z`,
   finishedAt: status === 'finished' ? `2026-01-${day}T11:00:00.000Z` : null, status, entries,
 });
-const at = (day: string) => `2026-01-${day}T10:00:00.000Z`;
+// Workouts are dated by when they were finished (11:00 in these fixtures).
+const at = (day: string) => `2026-01-${day}T11:00:00.000Z`;
 
 const history = [
   sess('a', '05', [log('bench', 60, [5, 5, 8])]),

@@ -61,3 +61,20 @@ test('deleting a session removes it', async () => {
   expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument();
   expect(await db.sessions.get('s1')).toBeUndefined();
 });
+
+test('a workout started one day and finished the next counts on the day it was finished', async () => {
+  // Started Thu 8 Jan, left open, finished Fri 9 Jan.
+  await putSession(db, { ...benchSession('s3', '08'), finishedAt: '2026-01-09T18:00:00.000Z' });
+  const { unmount } = renderAt('/');
+  expect(await screen.findByText('Fri 9 Jan')).toBeInTheDocument();
+  unmount();
+  renderAt('/history');
+  expect(await screen.findByRole('heading', { name: 'Fri 9 Jan' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Thu 8 Jan' })).not.toBeInTheDocument();
+});
+
+test('the engine dates a finished workout by when it was finished', async () => {
+  const { workoutDate } = await import('../../engine');
+  expect(workoutDate({ ...benchSession('x', '08'), finishedAt: '2026-01-09T18:00:00.000Z' })).toBe('2026-01-09T18:00:00.000Z');
+  expect(workoutDate({ startedAt: '2026-01-08T10:00:00.000Z', finishedAt: null })).toBe('2026-01-08T10:00:00.000Z');
+});

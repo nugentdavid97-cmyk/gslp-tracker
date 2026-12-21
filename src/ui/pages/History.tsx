@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { EXERCISES, gslpId, isGslp, liftName, slotInfo, weeklyStreak, type ExerciseLog } from '../../engine';
+import { EXERCISES, gslpId, isGslp, liftName, slotInfo, weeklyStreak, type ExerciseLog, workoutDate } from '../../engine';
 import Calendar from '../components/Calendar';
 import { fmtDate, fmtKg, localDate } from '../format';
 import { useAppData } from '../useAppData';
@@ -17,9 +17,9 @@ export default function History() {
   // A workout's day is the local date it was started.
   const dayOf = (iso: string) => localDate(new Date(iso));
   const workoutDays = new Map<string, string>();
-  for (const s of [...finished].reverse()) workoutDays.set(dayOf(s.startedAt), s.id); // oldest first: the latest wins
+  for (const s of [...finished].reverse()) workoutDays.set(dayOf(workoutDate(s)), s.id); // oldest first: the latest wins
   const target = meta?.weeklyTarget ?? 3;
-  const streak = weeklyStreak(finished.map((s) => dayOf(s.startedAt)), today, target);
+  const streak = weeklyStreak(finished.map((s) => dayOf(workoutDate(s))), today, target);
   const weeks = (n: number) => `${n} week${n === 1 ? '' : 's'}`;
   const workoutsText = `${target} workout${target === 1 ? '' : 's'}`;
   return (
@@ -40,7 +40,7 @@ export default function History() {
           return (
             <Link key={s.id} to={`/history/${s.id}`} className="card hist-item">
               <div className="row between">
-                <h3>{fmtDate(s.startedAt)}</h3>
+                <h3>{fmtDate(workoutDate(s))}</h3>
                 <span className="chip">{s.workoutName}</span>
               </div>
               {s.entries.filter((e) => e.sets.some((x) => x.reps !== null)).map((e, i) => (
@@ -57,7 +57,7 @@ export default function History() {
         return (
           <Link key={s.id} to={`/history/${s.id}`} className="card hist-item">
             <div className="row between">
-              <h3>{fmtDate(s.startedAt)}</h3>
+              <h3>{fmtDate(workoutDate(s))}</h3>
               <span className="chip">{info.templateId} · W{info.week}</span>
             </div>
             {s.entries.filter((e) => EXERCISES[gslpId(e.exerciseId)].kind === 'main').map((e) => (

@@ -57,3 +57,6 @@ export const gslpId = (id: LiftId) => id as ExerciseId;
 export const isGslp = (s: Session): s is GslpSession => s.kind !== 'custom';
 
 export interface Override { id: string; exerciseId: ExerciseId; weightKg: number; at: string; note?: string }
+
+/** When a workout happened, for dates you see: when it was finished, or when it started if it's still going. */
+export const workoutDate = (s: { startedAt: string; finishedAt: string | null }): string => s.finishedAt ?? s.startedAt;

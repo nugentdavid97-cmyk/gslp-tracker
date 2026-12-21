@@ -1,3 +1,4 @@
+import { workoutDate } from './types';
 import type { Decision } from './progression';
 import type { LiftId, Session } from './types';
 
@@ -35,7 +36,7 @@ function logsFor(sessions: Session[], id: LiftId) {
 
 export function weightHistory(sessions: Session[], decisions: Decision[], id: LiftId): WeightPoint[] {
   const deloads = new Set(decisions.filter((d) => d.exerciseId === id && d.change === 'deload').map((d) => d.sessionId));
-  return logsFor(sessions, id).map(({ session, kg }) => ({ at: session.startedAt, kg, deload: deloads.has(session.id) }));
+  return logsFor(sessions, id).map(({ session, kg }) => ({ at: workoutDate(session), kg, deload: deloads.has(session.id) }));
 }
 
 export function e1rmHistory(sessions: Session[], id: LiftId): E1rmPoint[] {
@@ -43,7 +44,7 @@ export function e1rmHistory(sessions: Session[], id: LiftId): E1rmPoint[] {
     let best: E1rmPoint | null = null;
     for (const x of sets) {
       const e = epley(x.kg, x.reps);
-      if (!best || e > best.kg || (e === best.kg && x.reps > best.reps)) best = { at: session.startedAt, kg: e, setKg: x.kg, reps: x.reps };
+      if (!best || e > best.kg || (e === best.kg && x.reps > best.reps)) best = { at: workoutDate(session), kg: e, setKg: x.kg, reps: x.reps };
     }
     return best as E1rmPoint;
   });
@@ -54,10 +55,10 @@ export function records(sessions: Session[], id: LiftId): Records {
   let heaviest: Records['heaviest'] = null;
   const byWeight = new Map<number, { kg: number; reps: number; at: string }>();
   for (const { session, kg, sets } of logs) {
-    if (!heaviest || kg > heaviest.kg) heaviest = { kg, at: session.startedAt };
+    if (!heaviest || kg > heaviest.kg) heaviest = { kg, at: workoutDate(session) };
     for (const x of sets) {
       const cur = byWeight.get(x.kg);
-      if (!cur || x.reps > cur.reps) byWeight.set(x.kg, { kg: x.kg, reps: x.reps, at: session.startedAt });
+      if (!cur || x.reps > cur.reps) byWeight.set(x.kg, { kg: x.kg, reps: x.reps, at: workoutDate(session) });
     }
   }
   let bestE1rm: E1rmPoint | null = null;

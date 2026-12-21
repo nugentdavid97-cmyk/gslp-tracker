@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { db } from '../../data/db';
 import { deleteSession, putSession } from '../../data/repo';
-import { gslpId, isGslp, lastLift, lastPerformance, slotInfo, type Session } from '../../engine';
+import { gslpId, isGslp, lastLift, lastPerformance, slotInfo, type Session, workoutDate } from '../../engine';
 import CustomExerciseCard from '../components/CustomExerciseCard';
 import ExerciseCard from '../components/ExerciseCard';
 import { fmtDate } from '../format';
@@ -41,7 +41,7 @@ export default function SessionEdit() {
       <div>
         <h1>Edit workout</h1>
         <p className="muted">
-          {fmtDate(draft.startedAt)} · {isGslp(draft) ? `${draft.templateId} · Week ${slotInfo(draft.slot).week}` : draft.workoutName}
+          {fmtDate(workoutDate(draft))} · {isGslp(draft) ? `${draft.templateId} · Week ${slotInfo(draft.slot).week}` : draft.workoutName}
         </p>
       </div>
       {isGslp(draft) && <p className="muted small">Changes here recalculate every weight that came after this workout.</p>}

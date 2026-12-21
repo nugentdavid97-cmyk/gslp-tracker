@@ -4,7 +4,7 @@ import { newPhotoCount, PHOTO_BACKUP_EVERY } from '../../data/backup';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { db } from '../../data/db';
 import { startSession } from '../../data/repo';
-import { appTitle, EXERCISE_IDS, EXERCISES, isGslp, prescribe, slotInfo, TEMPLATES, upcomingIncreases } from '../../engine';
+import { appTitle, EXERCISE_IDS, EXERCISES, isGslp, prescribe, slotInfo, TEMPLATES, upcomingIncreases, workoutDate } from '../../engine';
 import LogWeight from '../components/LogWeight';
 import OwnPlanHero from '../components/OwnPlanHero';
 import AdaptiveCard from '../components/AdaptiveCard';
@@ -99,7 +99,7 @@ export default function Dashboard() {
 
       <div className="grid2">
         <div className="stat"><div className="label">Workouts completed</div><div className="value num">{finished.length}</div></div>
-        <div className="stat"><div className="label">Last workout</div><div className="value">{last ? fmtDate(last.startedAt) : '—'}</div></div>
+        <div className="stat"><div className="label">Last workout</div><div className="value">{last ? fmtDate(workoutDate(last)) : '—'}</div></div>
       </div>
 
       {!own && upcoming.length > 0 && (
