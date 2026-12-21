@@ -136,7 +136,8 @@ function Scanner({ detector, getUserMedia, failMs, onCode, onError }: {
   const video = useRef<HTMLVideoElement>(null);
   const track = useRef<MediaStreamTrack | null>(null);
   // The flash: only offered when the camera says it has one.
-  const [torch, setTorch] = useState<'none' | 'off' | 'on' | 'failed'>('none');
+  const [torch, setTorch] = useState<'none' | 'off' | 'on'>('none');
+  const [torchError, setTorchError] = useState(false);
   const cb = useRef({ onCode, onError });
   cb.current = { onCode, onError };
 
@@ -203,8 +204,9 @@ function Scanner({ detector, getUserMedia, failMs, onCode, onError }: {
     try {
       await track.current?.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
       setTorch(on ? 'on' : 'off');
+      setTorchError(false);
     } catch {
-      setTorch('failed');
+      setTorchError(true);
     }
   };
 
@@ -219,7 +221,7 @@ function Scanner({ detector, getUserMedia, failMs, onCode, onError }: {
           </button>
         )}
       </div>
-      {torch === 'failed' && <p className="muted small">The flash isn&apos;t available on this phone.</p>}
+      {torchError && <p className="muted small" role="status">Couldn&apos;t turn the flash on. Tap Flash to try again.</p>}
       <p className="muted small">Point at the barcode on the pack. Only the barcode number is sent to Open Food Facts.</p>
     </div>
   );

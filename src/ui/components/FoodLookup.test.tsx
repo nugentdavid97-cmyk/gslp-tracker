@@ -188,12 +188,18 @@ test('no flash button when the camera has no flash', async () => {
   expect(within(sheet).queryByRole('button', { name: 'Flash' })).not.toBeInTheDocument();
 });
 
-test('if the phone refuses to turn the flash on, the button goes and says why', async () => {
-  const cam = torchCamera(vi.fn(async () => { throw new Error('nope'); }));
+test('if the phone refuses to turn the flash on, it says so and you can try again', async () => {
+  const apply = vi.fn(async (_c: MediaTrackConstraints) => {});
+  apply.mockRejectedValueOnce(new Error('nope'));
+  const cam = torchCamera(apply);
   const sheet = await open('Scan', { fetchFn: vi.fn(), detector: sees([]), getUserMedia: cam.getUserMedia });
-  await userEvent.click(await within(sheet).findByRole('button', { name: 'Flash' }));
-  expect(await within(sheet).findByText(/flash isn.t available/i)).toBeInTheDocument();
-  expect(within(sheet).queryByRole('button', { name: 'Flash' })).not.toBeInTheDocument();
+  const flash = await within(sheet).findByRole('button', { name: 'Flash' });
+  await userEvent.click(flash);
+  expect(await within(sheet).findByText(/couldn.t turn the flash on/i)).toBeInTheDocument();
+  expect(flash).toHaveAttribute('aria-pressed', 'false');
+  await userEvent.click(flash);
+  expect(flash).toHaveAttribute('aria-pressed', 'true');
+  expect(within(sheet).queryByText(/couldn.t turn the flash on/i)).not.toBeInTheDocument();
 });
 
 test('switching to Prepared offers grams only and clears the dry serving amount', async () => {

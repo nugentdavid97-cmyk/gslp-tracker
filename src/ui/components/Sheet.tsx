@@ -9,8 +9,10 @@ const CLOSE_MS = 200;
  */
 export default function Sheet({ title, onClose, children, full = false }: { title: string; onClose: () => void; children: ReactNode; full?: boolean }) {
   const [closing, setClosing] = useState(false);
-  const [drag, setDrag] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
   const start = useRef<{ y: number; t: number } | null>(null);
+  const setDrag = (px: number) => { if (sheet.current) sheet.current.style.transform = px ? `translateY(${px}px)` : ''; };
   const done = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -26,6 +28,7 @@ export default function Sheet({ title, onClose, children, full = false }: { titl
   const down = (e: PointerEvent) => {
     if ((e.target as HTMLElement).closest('button')) return;
     start.current = { y: e.clientY, t: performance.now() };
+    setDragging(true);
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const move = (e: PointerEvent) => { if (start.current) setDrag(Math.max(0, e.clientY - start.current.y)); };
@@ -34,14 +37,15 @@ export default function Sheet({ title, onClose, children, full = false }: { titl
     const dy = e.clientY - start.current.y;
     const fast = dy / Math.max(1, performance.now() - start.current.t) > 0.6;
     start.current = null;
-    if (dy > 110 || (dy > 30 && fast)) close();
+    setDragging(false);
     setDrag(0);
+    if (dy > 110 || (dy > 30 && fast)) close();
   };
 
   return (
     <div className={`sheet-backdrop${closing ? ' closing' : ''}`} onClick={close}>
-      <div className={`sheet${full ? ' full' : ''}${closing ? ' closing' : ''}${drag ? ' dragging' : ''}`} role="dialog" aria-modal="true" aria-label={title}
-        style={drag ? { transform: `translateY(${drag}px)` } : undefined} onClick={(e) => e.stopPropagation()}>
+      <div className={`sheet${full ? ' full' : ''}${closing ? ' closing' : ''}${dragging ? ' dragging' : ''}`} role="dialog" aria-modal="true" aria-label={title}
+        ref={sheet} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grab" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <span className="grabber" aria-hidden="true" />
           <div className="row between sheet-head">

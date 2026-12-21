@@ -32,6 +32,8 @@ export default function FoodForm({ initial, barcode, onSaved, onCancel }: {
       ...((barcode ?? initial?.barcode) ? { barcode: barcode ?? initial?.barcode } : {}),
       basis, kcal: Math.round(k), protein: p, carbs: parseNum(carbs), fat: parseNum(fat),
       ...(sg ? { servingG: sg } : {}), ...(servingLabel.trim() ? { servingLabel: servingLabel.trim() } : {}),
+      // Label values for the prepared food are kept, as long as the basis they were given in is unchanged.
+      ...(initial?.prepared && initial.basis === basis ? { prepared: initial.prepared } : {}),
       source: initial?.source ?? 'custom', updatedAt: new Date().toISOString(),
     };
     try {
