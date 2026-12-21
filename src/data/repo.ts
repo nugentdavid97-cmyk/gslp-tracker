@@ -166,6 +166,14 @@ export async function copyMeal(db: GslpDb, fromDate: string, meal: Meal, toDate:
   });
 }
 
+/** Every entry of one day, copied to another with new ids. */
+export async function copyDay(db: GslpDb, fromDate: string, toDate: string, newId: () => string, now: string): Promise<void> {
+  await db.transaction('rw', db.diary, async () => {
+    const src = await db.diary.where('date').equals(fromDate).toArray();
+    await db.diary.bulkPut(src.map((e) => ({ ...e, id: newId(), date: toDate, createdAt: now })));
+  });
+}
+
 export async function getPlan(db: GslpDb): Promise<PlanConfig> {
   return (await getMeta(db))?.plan ?? defaultPlan();
 }

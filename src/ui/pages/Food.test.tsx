@@ -161,3 +161,53 @@ test('double-tapping a saved meal or Copy only adds once', async () => {
   expect(await db.diary.where('date').equals(today).count()).toBe(2);
   expect(await db.diary.where('date').equals(tomorrow).count()).toBe(1);
 });
+
+const yesterday = shiftDate(today, -1);
+
+test("an empty meal offers yesterday's version of it in one tap", async () => {
+  await addEntries(db, [oatsEntry({ date: yesterday }), oatsEntry({ id: 'e2', date: yesterday, meal: 'lunch', name: 'Chicken wrap' })]);
+  renderPage();
+  const breakfast = await section('Breakfast');
+  await userEvent.click(within(breakfast).getByRole('button', { name: "Copy yesterday's breakfast" }));
+  expect(await within(breakfast).findByText('Oats')).toBeInTheDocument();
+  expect(within(breakfast).queryByRole('button', { name: /Copy yesterday/ })).not.toBeInTheDocument();
+  expect(within(await section('Lunch')).queryByText('Chicken wrap')).not.toBeInTheDocument();
+  expect(within(await section('Dinner')).queryByRole('button', { name: /Copy yesterday/ })).not.toBeInTheDocument();
+});
+
+test('an empty day can copy all of yesterday', async () => {
+  await addEntries(db, [oatsEntry({ date: yesterday }), oatsEntry({ id: 'e2', date: yesterday, meal: 'lunch', name: 'Chicken wrap' })]);
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Copy all of yesterday' }));
+  expect(await within(await section('Breakfast')).findByText('Oats')).toBeInTheDocument();
+  expect(within(await section('Lunch')).getByText('Chicken wrap')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Copy all of yesterday' })).not.toBeInTheDocument();
+  expect((await db.diary.where('date').equals(yesterday).count())).toBe(2);
+});
+
+test('a quick double tap on Copy all of yesterday copies once', async () => {
+  await addEntries(db, [oatsEntry({ date: yesterday })]);
+  renderPage();
+  const btn = await screen.findByRole('button', { name: 'Copy all of yesterday' });
+  btn.click(); btn.click();
+  await waitFor(async () => expect(await db.diary.where('date').equals(today).count()).toBe(1));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(await db.diary.where('date').equals(today).count()).toBe(1);
+});
+
+test('nothing to copy when yesterday is empty', async () => {
+  renderPage();
+  await section('Breakfast');
+  expect(screen.queryByRole('button', { name: /Copy (all of )?yesterday/ })).not.toBeInTheDocument();
+});
+
+test('after copying one meal from yesterday, another can be copied too', async () => {
+  await addEntries(db, [oatsEntry({ date: yesterday }), oatsEntry({ id: 'e2', date: yesterday, meal: 'lunch', name: 'Chicken wrap' })]);
+  renderPage();
+  await userEvent.click(within(await section('Breakfast')).getByRole('button', { name: "Copy yesterday's breakfast" }));
+  await within(await section('Breakfast')).findByText('Oats');
+  const lunchCopy = within(await section('Lunch')).getByRole('button', { name: "Copy yesterday's lunch" });
+  expect(lunchCopy).toBeEnabled();
+  await userEvent.click(lunchCopy);
+  expect(await within(await section('Lunch')).findByText('Chicken wrap')).toBeInTheDocument();
+});

@@ -139,3 +139,13 @@ test('a v2 backup with a broken diary entry is refused and nothing changes', asy
   await expect(importData(db, JSON.stringify(bad))).rejects.toThrow(BackupError);
   expect(await db.weights.count()).toBe(1);
 });
+
+test('copyDay copies every meal to the new day with fresh ids', async () => {
+  const { copyDay, addEntries } = await import('./repo');
+  const e = (id: string, meal: 'breakfast' | 'dinner') => ({ id, date: '2026-12-20', meal, name: id, amount: { grams: 1 }, kcal: 1, protein: 0, carbs: null, fat: null, createdAt: 'x' });
+  await addEntries(db, [e('a', 'breakfast'), e('b', 'dinner')]);
+  let n = 0;
+  await copyDay(db, '2026-12-20', '2026-12-21', () => `new${++n}`, 'now');
+  const copied = await db.diary.where('date').equals('2026-12-21').toArray();
+  expect(copied.map((c) => [c.id, c.meal, c.name]).sort()).toEqual([['new1', 'breakfast', 'a'], ['new2', 'dinner', 'b']].sort());
+});

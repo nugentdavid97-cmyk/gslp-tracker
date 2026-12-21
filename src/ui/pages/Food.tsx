@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { db } from '../../data/db';
-import { copyMeal, deleteDiaryEntry, putDiaryEntry, putSavedMeal } from '../../data/repo';
+import { copyDay, copyMeal, deleteDiaryEntry, putDiaryEntry, putSavedMeal } from '../../data/repo';
 import { dayTotals, MEALS, rescaleEntry, type DiaryEntry, type Meal } from '../../engine';
 import AddFood, { type ExtraTab } from '../components/AddFood';
 import Sheet from '../components/Sheet';
@@ -33,6 +33,19 @@ export default function Food({ extraTabs = [] }: { extraTabs?: ExtraTab[] }) {
     async () => (await db.diary.where('date').equals(date).toArray()).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)),
     [date],
   );
+  // Which meals the day before has, for the one-tap "same as yesterday".
+  const before = shiftDate(date, -1);
+  const yMeals = useLiveQuery(async () => new Set((await db.diary.where('date').equals(before).toArray()).map((e) => e.meal)), [before]);
+  // Blocks a double tap, then frees up again so the next meal can be copied.
+  const copyLock = useRef(false);
+  const [copying, setCopying] = useState(false);
+  const once = (fn: () => Promise<void>) => async () => {
+    if (copyLock.current) return;
+    copyLock.current = true;
+    setCopying(true);
+    try { await fn(); } finally { copyLock.current = false; setCopying(false); }
+  };
+  const stamp = () => new Date().toISOString();
 
   if (!ready || !entries) return <main className="page" />;
   const totals = dayTotals(entries);
@@ -72,6 +85,12 @@ export default function Food({ extraTabs = [] }: { extraTabs?: ExtraTab[] }) {
         )}
       </section>
 
+      {entries.length === 0 && yMeals && yMeals.size > 0 && (
+        <button type="button" className="btn copy-day" disabled={copying} onClick={once(() => copyDay(db, before, date, newId, stamp()))}>
+          Copy all of yesterday
+        </button>
+      )}
+
       {MEALS.map((m) => {
         const items = entries.filter((e) => e.meal === m.id);
         const t = totals.byMeal[m.id];
@@ -91,6 +110,12 @@ export default function Food({ extraTabs = [] }: { extraTabs?: ExtraTab[] }) {
               </button>
             ))}
             <button type="button" className="btn add-btn" aria-label={`Add food to ${m.label}`} onClick={() => setAdding(m.id)}>+ Add food</button>
+            {items.length === 0 && yMeals?.has(m.id) && (
+              <button type="button" className="btn link-btn" disabled={copying}
+                onClick={once(() => copyMeal(db, before, m.id, date, newId, stamp()))}>
+                Copy yesterday&apos;s {m.label.toLowerCase()}
+              </button>
+            )}
           </section>
         );
       })}

@@ -256,3 +256,8 @@ button.cal-day { cursor: pointer; background: var(--bg); }
   color: #fff; font: inherit; font-weight: 600; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
 .torch-btn[aria-pressed="true"] { background: #fff; color: #111; }
+
+/* "Same as yesterday" */
+.copy-day { width: 100%; margin-bottom: 12px; }
+.link-btn { background: none; border: 0; color: var(--accent); font-weight: 600; min-height: 44px; width: 100%; }
+.link-btn:disabled { opacity: .5; }
