@@ -74,7 +74,7 @@ export const ProfileSchema = z.object({
   activity: z.enum(['sedentary', 'light', 'moderate', 'very']).optional(),
   rateKgPerWeek: z.number().min(0).max(1),
   proteinPerKg: z.number().min(0).max(4),
-  kcalTarget: z.object({ kcal: z.number().int().min(800).max(10000), on: day, rate: z.number().min(0).max(1) }).optional(),
+  kcalTarget: z.object({ kcal: z.number().int().min(500).max(10000), on: day, rate: z.number().min(0).max(1) }).optional(),
   adaptSeenOn: day.optional(),
 });
 

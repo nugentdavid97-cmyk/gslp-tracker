@@ -34,7 +34,11 @@ export default function ProfileCard({ profile, trendKg, today }: { profile: Prof
   const save = async () => {
     try {
       const name = draft.name?.trim();
-      await saveProfile(db, { ...draft, name: name || undefined });
+      // A target adjusted from your logs no longer fits once activity, height or age details change.
+      const changed = draft.activity !== profile.activity || draft.heightCm !== profile.heightCm || draft.dob !== profile.dob || draft.sex !== profile.sex;
+      const next = changed ? (({ kcalTarget: _k, ...rest }) => rest)(draft) : draft;
+      await saveProfile(db, { ...next, name: name || undefined });
+      if (changed) setDraft(next);
       applyTheme(draft.theme);
       savedTheme.current = draft.theme;
       setMsg({ text: 'Saved.' });

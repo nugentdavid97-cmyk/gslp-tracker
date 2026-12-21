@@ -83,3 +83,13 @@ test('Settings shows an adjusted target and can go back to the formula', async (
   await waitFor(async () => expect((await getMeta(db))?.profile?.kcalTarget).toBeUndefined());
   expect(box).not.toHaveTextContent(/adjusted from your own logs/i);
 });
+
+test('saving a different activity level in Settings goes back to the formula target', async () => {
+  await saveProfile(db, { ...profile, kcalTarget: { kcal: 2010, on: shiftDate(today, -3), rate: 0.5 } });
+  render(<MemoryRouter><Settings /></MemoryRouter>);
+  await userEvent.click(await screen.findByText('Profile & targets'));
+  await userEvent.selectOptions(screen.getByLabelText('Activity level'), 'moderate');
+  await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+  await waitFor(async () => expect((await getMeta(db))?.profile?.activity).toBe('moderate'));
+  expect((await getMeta(db))?.profile?.kcalTarget).toBeUndefined();
+});

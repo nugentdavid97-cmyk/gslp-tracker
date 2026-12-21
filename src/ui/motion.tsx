@@ -40,7 +40,8 @@ export function Ring({ value, max, label, size = 116, stroke = 10, children }: {
   return (
     <div className={`ring${value > max ? ' over' : ''}`} style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}
-        role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}>
+        role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.min(value, max)}
+        aria-valuetext={value > max ? `${value} of ${max}, ${value - max} over` : undefined}>
         <circle className="ring-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} fill="none" />
         <circle className="ring-fill" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} fill="none"
           pathLength={1} strokeDasharray="1" strokeDashoffset={1 - frac} strokeLinecap="round"

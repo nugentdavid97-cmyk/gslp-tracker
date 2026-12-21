@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { motionOK } from '../motion';
 
 const CLOSE_MS = 200;
@@ -12,12 +12,15 @@ export default function Sheet({ title, onClose, children, full = false }: { titl
   const [drag, setDrag] = useState(0);
   const start = useRef<{ y: number; t: number } | null>(null);
   const done = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const close = () => {
     if (done.current) return;
-    if (!motionOK()) { done.current = true; onClose(); return; }
+    done.current = true;
+    if (!motionOK()) { onClose(); return; }
     setClosing(true);
-    setTimeout(() => { done.current = true; onClose(); }, CLOSE_MS);
+    timer.current = setTimeout(onClose, CLOSE_MS);
   };
 
   const down = (e: PointerEvent) => {

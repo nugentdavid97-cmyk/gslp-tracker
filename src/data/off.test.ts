@@ -88,3 +88,10 @@ test('prepared values are kept alongside the as-sold ones when the product has t
   expect(mapProduct('2', pasta, NOW)).toMatchObject({ kcal: 357, protein: 12, prepared: { kcal: 158, protein: 5.8, carbs: 30.9, fat: 0.9 } });
   expect(mapProduct('5000157024671', beans, NOW)).not.toHaveProperty('prepared');
 });
+
+test('prepared values need real energy; missing prepared macros are scaled from the as-sold ones', () => {
+  const zero = { product_name: 'X', nutriments: { 'energy-kcal_100g': 357, proteins_100g: 12, 'energy-kcal_prepared_100g': 0 } };
+  expect(mapProduct('3', zero, NOW)).not.toHaveProperty('prepared');
+  const partial = { product_name: 'Fusilli', nutriments: { 'energy-kcal_100g': 350, proteins_100g: 12, carbohydrates_100g: 70, fat_100g: 1.4, 'energy-kcal_prepared_100g': 175 } };
+  expect(mapProduct('4', partial, NOW)?.prepared).toEqual({ kcal: 175, protein: 6, carbs: 35, fat: 0.7 });
+});

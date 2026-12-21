@@ -16,6 +16,7 @@ export default function AdaptiveCard({ profile, targets, weights, today }: {
     return [...byDay].map(([date, kcal]) => ({ date, kcal }));
   }, [from, today]);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!targets || !days) return null;
   if (profile.adaptSeenOn && shiftDate(profile.adaptSeenOn, 7) > today) return null;
@@ -24,16 +25,18 @@ export default function AdaptiveCard({ profile, targets, weights, today }: {
 
   const save = async (p: Profile) => {
     setBusy(true);
-    try { await saveProfile(db, p); } finally { setBusy(false); }
+    setError(null);
+    try { await saveProfile(db, p); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   const goal = profile.rateKgPerWeek === 0 ? 'To keep your weight steady' : `To lose ${profile.rateKgPerWeek} kg a week`;
   return (
     <section className="card adaptive" aria-labelledby="adaptive-h">
       <h2 id="adaptive-h" className="small-h">Suggested calorie target</h2>
       <p>
-        Your last {s.loggedDays} days of food and weigh-ins say you burn about <strong className="num">{fmtInt(s.maintenance)} kcal a day</strong>.
+        Your food logs ({s.loggedDays} days in the last 3 weeks) and weigh-ins say you burn about <strong className="num">{fmtInt(s.maintenance)} kcal a day</strong>.
         {' '}{goal}, aim for <strong className="num">{fmtInt(s.calories)}</strong> (now {fmtInt(targets.calories)}).
       </p>
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
         <button type="button" className="btn" disabled={busy} onClick={() => void save({ ...profile, adaptSeenOn: today })}>Not now</button>
         <button type="button" className="btn primary" disabled={busy}

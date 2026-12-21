@@ -38,8 +38,15 @@ export function mapProduct(code: string, p: unknown, now: string = new Date().to
   // Values for the product made up or cooked, when the label gives them (e.g. pasta, soup powder).
   const kjPrep = num(n['energy-kj_prepared' + sfx]) ?? num(n['energy_prepared' + sfx]);
   const kcalPrep = num(n['energy-kcal_prepared' + sfx]) ?? (kjPrep === null ? null : kjPrep / 4.184);
-  const prepMacro = (k: string) => { const v = num(n[k + '_prepared' + sfx]); return v === null ? null : r1(v); };
-  const prepared = kcalPrep !== null
+  // A prepared macro the label leaves out is scaled from the as-sold one by the energy ratio.
+  const ratio = kcalPrep !== null && kcal100 !== null && per100 ? kcalPrep / kcal100 : kcalPrep !== null && kcalServ ? kcalPrep / kcalServ : null;
+  const prepMacro = (k: string) => {
+    const v = num(n[k + '_prepared' + sfx]);
+    if (v !== null) return r1(v);
+    const sold = macro(k);
+    return sold === null || ratio === null ? null : r1(sold * ratio);
+  };
+  const prepared = kcalPrep !== null && kcalPrep > 0
     ? { kcal: Math.round(kcalPrep), protein: prepMacro('proteins') ?? 0, carbs: prepMacro('carbohydrates'), fat: prepMacro('fat') }
     : null;
 

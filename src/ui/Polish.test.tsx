@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup as cleanupAll, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import Sheet from './components/Sheet';
@@ -74,4 +74,29 @@ describe('finishing a workout', () => {
     await screen.findByRole('button', { name: /Start workout/ });
     expect(screen.queryByRole('status', { name: 'Workout done' })).not.toBeInTheDocument();
   });
+});
+
+test('with motion on, tapping close again while it slides away still closes once, and never after it is gone', () => {
+  withMotion();
+  vi.useFakeTimers();
+  const onClose = vi.fn();
+  const { unmount } = render(<Sheet title="Test" onClose={onClose}><p>Hi</p></Sheet>);
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  act(() => { vi.advanceTimersByTime(250); });
+  expect(onClose).toHaveBeenCalledTimes(1);
+  const second = vi.fn();
+  render(<Sheet title="Other" onClose={second}><p>Hi</p></Sheet>);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!);
+  unmount();
+  cleanupAll();
+  act(() => { vi.advanceTimersByTime(250); });
+  expect(second).not.toHaveBeenCalled();
+});
+
+test('the ring never reports more than its maximum to screen readers, but says how far over', () => {
+  render(<Ring value={2500} max={2380} label="Calories" />);
+  const m = screen.getByRole('meter', { name: 'Calories' });
+  expect(m).toHaveAttribute('aria-valuenow', '2380');
+  expect(m).toHaveAttribute('aria-valuetext', '2500 of 2380, 120 over');
 });
