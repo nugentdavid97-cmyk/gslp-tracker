@@ -44,7 +44,7 @@ p { margin: 0; }
 
 /* Cards */
 .card { background: var(--surface); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-.card.hero { background: linear-gradient(160deg, #2d1618 0%, var(--surface) 60%); border: 1px solid #3f1f22; }
+.card.hero { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 12%, var(--surface)) 0%, var(--surface) 60%); }
 .row { display: flex; align-items: center; gap: 12px; }
 .row.between { justify-content: space-between; }
 .wrap { flex-wrap: wrap; }
@@ -136,6 +136,16 @@ details.section > .body { padding: 0 16px 16px; display: flex; flex-direction: c
 
 /* Barbell */
 .barbell { width: 100%; height: auto; display: block; }
+/* Plates: kept ones glide if they have to move over, new ones slide on and knock against the stack, old ones slide off. */
+.plate { transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
+.plate[data-state="out"] { transition: transform .3s cubic-bezier(.5, 0, .9, .5); }
+.plate-in { animation: plate-in .55s backwards; }
+@keyframes plate-in {
+  0% { transform: translateX(110px); animation-timing-function: cubic-bezier(.4, 0, .7, 1); }
+  60% { transform: translateX(0); animation-timing-function: ease-out; }
+  78% { transform: translateX(5px); animation-timing-function: ease-in; }
+  100% { transform: translateX(0); }
+}
 .plates-text { font-size: 15px; font-weight: 600; }
 
 /* History */
